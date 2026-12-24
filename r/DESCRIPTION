@@ -21,8 +21,8 @@ Description: Provides a programmatic interface to the 'Genular' human
     networks, and direct integration with 'Seurat' and
     'SingleCellExperiment' workflows.
 License: MIT + file LICENSE
-URL: https://genular.atomic-lab.org, https://genular.atomic-lab.org/api-docs/
-BugReports: https://genular.atomic-lab.org/contact
+URL: https://genular.atomic-lab.org, https://github.com/atomiclaboratory/genular-sdk
+BugReports: https://github.com/atomiclaboratory/genular-sdk/issues
 Depends:
     R (>= 4.1.0)
 Imports:

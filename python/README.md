@@ -6,6 +6,7 @@ The **Cell Significance Index (CSI)** provides a calibrated, multi-cohort replic
 
 - **Platform:** <https://genular.atomic-lab.org>
 - **API Documentation:** <https://genular.atomic-lab.org/api-docs/>
+- **Source Repository:** <https://github.com/atomiclaboratory/genular-sdk>
 - **Contact & Support:** `info@genular.com`
 
 ---
@@ -13,11 +14,11 @@ The **Cell Significance Index (CSI)** provides a calibrated, multi-cohort replic
 ## Installation
 
 ```bash
-# Core SDK + CLI (pandas, httpx, pydantic, rich, typer)
-pip install genular
+# Core SDK + CLI from GitHub (pandas, httpx, pydantic, rich, typer)
+pip install "git+https://github.com/atomiclaboratory/genular-sdk.git@master#subdirectory=python"
 
-# With Scanpy / AnnData / Matplotlib single-cell and plotting tools
-pip install "genular[sc,graph]"
+# With Scanpy / AnnData / Matplotlib / NetworkX single-cell and graph tools
+pip install "genular[sc,graph] @ git+https://github.com/atomiclaboratory/genular-sdk.git@master#subdirectory=python"
 ```
 
 ## Authentication (`GENULAR_API_KEY`)

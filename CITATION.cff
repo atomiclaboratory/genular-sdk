@@ -8,6 +8,7 @@ authors:
 version: 2.2.0
 license: MIT
 url: "https://genular.atomic-lab.org"
+repository-code: "https://github.com/atomiclaboratory/genular-sdk"
 abstract: "Official Python and R client libraries for the Genular human single-cell reference atlas (Cell Significance Index, CSI), Target Search, Disease-to-Health State Restoration, Expression Explorer, Cross-Axis Discovery Atlases, Proteome Atlas, Cohort Analysis, and multi-omic knowledgebase."
 keywords:
   - single-cell

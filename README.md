@@ -62,11 +62,11 @@ Every recipe is verified end-to-end against the live Genular API in both **Pytho
 ### Python
 
 ```bash
-# From PyPI (once published)
-pip install genular
-pip install "genular[sc,graph]"   # with Scanpy, AnnData, Matplotlib, NetworkX
+# Directly from GitHub (master branch)
+pip install "git+https://github.com/atomiclaboratory/genular-sdk.git@master#subdirectory=python"
+pip install "genular[sc,graph] @ git+https://github.com/atomiclaboratory/genular-sdk.git@master#subdirectory=python"
 
-# Or directly from this repository (subdirectory install)
+# Or from a local clone
 pip install "./python"
 pip install "./python[sc,graph]"
 ```
@@ -74,11 +74,11 @@ pip install "./python[sc,graph]"
 ### R
 
 ```r
-# From local clone
-remotes::install_local("r")
+# Directly from GitHub (master branch)
+remotes::install_github("atomiclaboratory/genular-sdk", subdir = "r", ref = "master")
 
-# Or via GitHub (update owner/repo after publishing)
-# remotes::install_github("<ORG>/<REPO>", subdir = "r")
+# Or from a local clone
+remotes::install_local("r")
 ```
 
 ---

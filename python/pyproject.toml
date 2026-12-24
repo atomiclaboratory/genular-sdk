@@ -68,6 +68,8 @@ genular = "genular.cli:main"
 [project.urls]
 Homepage = "https://genular.atomic-lab.org"
 Documentation = "https://genular.atomic-lab.org/api-docs/"
+Repository = "https://github.com/atomiclaboratory/genular-sdk"
+Issues = "https://github.com/atomiclaboratory/genular-sdk/issues"
 Contact = "https://genular.atomic-lab.org/contact"
 
 [tool.setuptools.packages.find]

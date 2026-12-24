@@ -6,7 +6,16 @@ The **Cell Significance Index (CSI)** provides a calibrated, multi-cohort replic
 
 - **Platform:** <https://genular.atomic-lab.org>
 - **API Documentation:** <https://genular.atomic-lab.org/api-docs/>
+- **Source Repository:** <https://github.com/atomiclaboratory/genular-sdk>
 - **Contact & Support:** `info@genular.com`
+
+---
+
+## Installation
+
+```r
+remotes::install_github("atomiclaboratory/genular-sdk", subdir = "r", ref = "master")
+```
 
 ---
 
