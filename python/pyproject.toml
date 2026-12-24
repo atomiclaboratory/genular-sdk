@@ -1,0 +1,86 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "genular"
+version = "2.2.0"
+description = "Official Python SDK and CLI for the Genular Human Cell Significance Index (CSI) Single-Cell Atlas, Target Search, State Restoration, Expression Explorer, Proteome Atlas, and Multi-Omic Knowledgebase"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+authors = [
+    { name = "Genular Systems Immunology Core", email = "info@genular.com" }
+]
+maintainers = [
+    { name = "Genular Systems Immunology Core", email = "info@genular.com" }
+]
+keywords = [
+    "single-cell",
+    "bioinformatics",
+    "systems-immunology",
+    "cell-ontology",
+    "car-t",
+    "scanpy",
+    "anndata",
+    "genular",
+    "csi"
+]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Bio-Informatics",
+]
+dependencies = [
+    "httpx>=0.25.0",
+    "pandas>=2.0.0",
+    "numpy>=1.24.0",
+    "pydantic>=2.0.0",
+    "rich>=13.0.0",
+    "typer>=0.12.0",
+]
+
+[project.optional-dependencies]
+sc = [
+    "anndata>=0.10.0",
+    "scanpy>=1.9.5",
+    "scipy>=1.10.0",
+    "matplotlib>=3.7.0",
+]
+graph = [
+    "networkx>=3.0",
+]
+dev = [
+    "pytest>=8.0.0",
+    "ruff>=0.4.0",
+]
+
+[project.scripts]
+genular = "genular.cli:main"
+
+[project.urls]
+Homepage = "https://genular.atomic-lab.org"
+Documentation = "https://genular.atomic-lab.org/api-docs/"
+Contact = "https://genular.atomic-lab.org/contact"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 108
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["E501", "B008"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"

@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<!--
+%\VignetteIndexEntry{Getting Started with genular v2.2.0 (CSI Single-Cell Atlas & Cell-Addressing SDK)}
+%\VignetteEngine{knitr::knitr}
+%\VignetteEncoding{UTF-8}
+-->
+<title>Getting Started with genular v2.2.0 (CSI Single-Cell Atlas &amp; Cell-Addressing SDK)</title>
+<style>
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; max-width: 860px; margin: 2rem auto; padding: 0 1.25rem; line-height: 1.6; color: #1e293b; }
+h1, h2, h3 { color: #1e3a8a; }
+pre, code { font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; font-size: 0.92em; }
+pre { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 0.9rem 1rem; overflow-x: auto; }
+</style>
+</head>
+<body>
+
+<h1>Getting Started with <code>genular</code> v2.2.0</h1>
+<p>
+The <code>genular</code> R package provides authenticated remote access to the
+Genular human single-cell atlas powered by the Cell Significance Index (CSI),
+Target Search, Disease-to-Health State Restoration, the Virtual Cell Designer
+vector search, and multi-omic clinical knowledgebases
+(<a href="https://genular.atomic-lab.org">https://genular.atomic-lab.org</a>).
+</p>
+
+<h2>1. Package Loading, Identifier Normalization &amp; Security Redaction</h2>
+
+<!--begin.rcode setup
+library(genular)
+
+normalize_cell_id("CL:0000907")
+normalize_disease_id("MONDO:0100096")
+genular_mask_key("abcdef0123456789abcdef0123456789abcdef0123456789abcdef9999")
+end.rcode-->
+
+<h2>2. API Key Authentication</h2>
+<p>
+Register at <a href="https://genular.atomic-lab.org/register">https://genular.atomic-lab.org/register</a>
+to receive your personal API key, then store <code>GENULAR_API_KEY</code> in
+<code>~/.Renviron</code> or authenticate interactively:
+</p>
+
+<!--begin.rcode auth, eval=FALSE
+genular_auth(api_key = Sys.getenv("GENULAR_API_KEY"))
+genular_whoami()
+genular_release()
+end.rcode-->
+
+<h2>3. Core Single-Cell, Therapeutic Logic-Gate &amp; Multi-Omic Workflows</h2>
+
+<!--begin.rcode workflows, eval=FALSE
+# 1. Calibrated Cell Significance Index (CSI) Scores & Multi-Omic Clinical Profiles
+cd8a <- get_gene_associations("CD8A", context = "overall", limit = 20)
+genular_provenance(cd8a)
+
+tp53_profile <- get_gene_multiomic("TP53")
+cd8a_archive <- lookup_archival_csi("CD8A", cell_id = "CL0000907", limit = 25)
+
+# 2. Evidence-Tiered Cell Ontology Markers, GMT Gene Sets & Cross-Context Plasticity
+tcm_markers <- get_cell_markers("CL0000907", limit = 25)
+plot_csi_markers(tcm_markers)
+
+gmt_sets <- as_gmt(c("CL0000907", "CL0000236", "CL0000815"), top_n = 50)
+plasticity <- analyze_cell_plasticity(
+  "CL0000907",
+  contexts = c("UBERON0000178|PATO0000461", "UBERON0000178|MONDO0100096"),
+  top_n = 20
+)
+plot_plasticity_heatmap(plasticity)
+
+# 3. Target Search (CAR-T Logic Gates & Toxicity Audits)
+gate <- design_therapeutic_gate(cell_id = "CL0000236", context = "UBERON0000178|PATO0000461")
+her2_audit <- audit_gene_safety("ERBB2")
+plot_organ_safety(her2_audit)
+lung_cells <- drilldown_organ_safety("ERBB2", organ_id = "lung_respiratory")
+
+# 4. Virtual Cell Designer, Pathway Enrichment & Contextual Interactome
+preds <- predict_cell_identity(c("CD8A", "CD8B", "GZMB", "PRF1", "NKG7"))
+ora_tbl <- enrich_pathways_ora(list(Cytotoxic_CD8 = c("CD8A", "CD8B", "GZMB", "PRF1", "IFNG")))
+net <- get_contextual_network("CL0000907")
+g <- as_igraph(net)
+
+# 5. Native Seurat (v4/v5) & Bioconductor SingleCellExperiment Bridges
+seurat_obj <- annotate_seurat_clusters(seurat_obj, top_n = 25)
+seurat_obj <- score_seurat_csi(seurat_obj, cell_ids = c("CL0000907", "CL0000236"))
+sce_obj <- annotate_sce_clusters(sce_obj, cluster_col = "label", top_n = 25)
+end.rcode-->
+
+</body>
+</html>

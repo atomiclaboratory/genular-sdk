@@ -1,0 +1,52 @@
+Package: genular
+Type: Package
+Title: Interface to the 'Genular' Single-Cell Atlas and Multi-Omic API
+Version: 2.2.0
+Authors@R: person(
+    given = "Genular Systems Immunology Core",
+    email = "info@genular.com",
+    role = c("aut", "cre", "cph")
+  )
+Description: Provides a programmatic interface to the 'Genular' human
+    single-cell atlas powered by the Cell Significance Index (CSI), Target Search,
+    Disease-to-Health State Restoration, Expression Explorer, Tissue Atlas,
+    Cross-Axis Discovery Atlases, Proteome x CSI Atlas, Virtual Cell
+    Designer, Cohort Analysis, and multi-omic clinical knowledgebase
+    (<https://genular.atomic-lab.org>). Supports calibrated gene-cell
+    specificity queries, multi-omic clinical profiles, archival lookups,
+    therapeutic logic-gate design, vital-organ safety audits, single-cell
+    gate verification, dose-dependent polypharmacology simulation,
+    same-organ state restoration, multi-gene expression dotplots, peptide
+    and sequence mapping, pathway enrichment, contextual interaction
+    networks, and direct integration with 'Seurat' and
+    'SingleCellExperiment' workflows.
+License: MIT + file LICENSE
+URL: https://genular.atomic-lab.org, https://genular.atomic-lab.org/api-docs/
+BugReports: https://genular.atomic-lab.org/contact
+Depends:
+    R (>= 4.1.0)
+Imports:
+    curl,
+    dplyr,
+    httr2,
+    jsonlite,
+    rlang,
+    tibble,
+    tools,
+    utils
+Suggests:
+    ggplot2,
+    igraph,
+    knitr,
+    Matrix,
+    rmarkdown,
+    S4Vectors,
+    Seurat,
+    SeuratObject,
+    SingleCellExperiment,
+    SummarizedExperiment,
+    testthat (>= 3.0.0)
+VignetteBuilder: knitr
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+Config/roxygen2/version: 8.0.0

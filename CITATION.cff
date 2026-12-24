@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+title: "Genular Python and R SDKs"
+message: "If you use the Genular SDKs or Cell Significance Index (CSI) atlas in your research, please cite the Genular platform."
+type: software
+authors:
+  - name: "aTomic Lab (Genular Systems Immunology Core)"
+    website: "https://atomic-lab.org"
+version: 2.2.0
+license: MIT
+url: "https://genular.atomic-lab.org"
+abstract: "Official Python and R client libraries for the Genular human single-cell reference atlas (Cell Significance Index, CSI), Target Search, Disease-to-Health State Restoration, Expression Explorer, Cross-Axis Discovery Atlases, Proteome Atlas, Cohort Analysis, and multi-omic knowledgebase."
+keywords:
+  - single-cell
+  - systems-immunology
+  - bioinformatics
+  - cell-ontology
+  - cell-significance-index
+  - scanpy
+  - seurat
+  - car-t
+  - drug-repurposing
+contact:
+  - email: "info@genular.com"
+    name: "Genular Platform Support"
