@@ -1,4 +1,4 @@
-# `genular` Python SDK & CLI (v2.2.0)
+# `genular` Python SDK & CLI (v2.3.0)
 
 Programmatic Python interface and CLI for the **Genular Human Single-Cell Atlas powered by the Cell Significance Index (CSI)**, **Target Search**, **Disease-to-Health State Restoration**, **Expression Explorer**, **Tissue Atlas**, **Cross-Axis Discovery Atlases**, **Proteome x CSI Atlas**, **Cohort Analysis**, and **Multi-Omic Clinical Knowledgebase**.
 
@@ -90,10 +90,19 @@ pw_rewiring = client.pathways.disease_rewiring("R-HSA-168256", "MONDO0100096")
 macro_plasticity = client.discovery.cell_organ_plasticity("CL0000235")
 covid_convergence = client.discovery.disease_convergence("MONDO0100096")
 
-# 8. Proteome x CSI Sequence, Peptide Mapping & Domain Enrichment
+# 8. Proteome x CSI Sequence, Peptide Mapping, Table Annotation & Domain Enrichment
 egfr_prot = client.proteome.gene("EGFR")
 pep_origin = client.proteome.map_peptides(["MELAALCRWGLLLALLPPGA"], as_dataframe=True)
+prot_res = client.proteome.annotate_table(df_diann, id_col="Protein.Group", value_col="log2FC")
 kinase_domains = client.proteome.domains(query="kinase", limit=20)
+
+# 9. Multi-Omic Bottleneck Tools: ID Harmonization, Triage, Locus, HPO, Panel & Tri-Modal
+harm = client.genes.harmonize(["ENSG00000141736.16", "C10orf54", "CD20", "1-Mar", "MGI:95410"])
+triage = client.genes.triage(["ERBB2", "MS4A1", "CD8A", "TP53", "BTK"], ranking_mode="therapeutic_target")
+locus = client.genes.locus("chr17:39500000-40000000", protein_coding_only=True)
+hpo = client.diseases.phenotype_to_cells(["HP:0002721", "HP:0001875"])
+panel = client.genes.translate_panel(["CD3", "CD16", "CD20", "CD66b", "PD-1", "HLA-DR"])
+trimodal = client.ecosystem.verify_genes(["CD8A", "MS4A1", "ERBB2"])
 ```
 
 ## Scanpy / `AnnData` Integration (`genular.tl` & `genular.pl`)
@@ -101,6 +110,9 @@ kinase_domains = client.proteome.domains(query="kinase", limit=20)
 ```python
 import scanpy as sc
 import genular as gn
+
+# Harmonize messy Ensembl / legacy HGNC / Excel-mangled var_names into unique canonical symbols
+adata = gn.tl.harmonize_adata_var(adata, aggregate_duplicates="sum", drop_unmapped=True)
 
 # Annotate Leiden clusters using calibrated CSI profiles and attach release provenance to adata.uns["genular"]
 gn.tl.annotate_adata(adata, groupby="leiden", context="overall", top_n=25)

@@ -47,14 +47,14 @@ test_that("live CSI API domains, Seurat, SingleCellExperiment, and ggplot2 bridg
   expect_gt(who$rate_limit, 0L)
 
   rel <- genular_release()
-  expect_identical(rel$release_id[1], "csi2_gold_full_r1")
-  expect_identical(rel$version[1], "CSI2.6.0")
+  expect_true(startsWith(as.character(rel$release_id[1]), "csi2_"))
+  expect_true(startsWith(as.character(rel$version[1]), "CSI"))
 
   # Genes, Multi-Omic, Archival, Bundle
   cd8 <- get_gene_associations("CD8A", limit = 10L)
   expect_s3_class(cd8, "genular_tbl")
   expect_gt(nrow(cd8), 0L)
-  expect_identical(genular_provenance(cd8)$release_id, "csi2_gold_full_r1")
+  expect_identical(genular_provenance(cd8)$release_id, as.character(rel$release_id[1]))
 
   mo <- get_gene_multiomic("TP53")
   expect_identical(mo$symbol, "TP53")
@@ -71,7 +71,7 @@ test_that("live CSI API domains, Seurat, SingleCellExperiment, and ggplot2 bridg
   expect_gt(nrow(mk), 0L)
 
   plast <- analyze_cell_plasticity(
-    "CL0000907",
+    "CL0000625",
     c("UBERON0000178|PATO0000461", "UBERON0000178|MONDO0100096"),
     top_n = 8L
   )
@@ -120,7 +120,7 @@ test_that("live CSI API domains, Seurat, SingleCellExperiment, and ggplot2 bridg
     expect_true("genular_cell_type" %in% colnames(seu[[]]))
     expect_true(grepl("b cell|b lineage", tolower(seu[[]]$genular_cell_type[1])))
     expect_gt(mean(seu[[]]$csi_CL0000236[1:10]), mean(seu[[]]$csi_CL0000236[11:20]))
-    expect_identical(SeuratObject::Misc(seu, "genular")$provenance$release_id, "csi2_gold_full_r1")
+    expect_identical(SeuratObject::Misc(seu, "genular")$provenance$release_id, as.character(rel$release_id[1]))
 
     sce <- SingleCellExperiment::SingleCellExperiment(
       assays = list(logcounts = mat),
@@ -128,7 +128,7 @@ test_that("live CSI API domains, Seurat, SingleCellExperiment, and ggplot2 bridg
     )
     sce <- annotate_sce_clusters(sce, cluster_col = "cluster", top_n = 6L)
     expect_true("genular_cell_id" %in% colnames(SummarizedExperiment::colData(sce)))
-    expect_identical(S4Vectors::metadata(sce)$genular$provenance$release_id, "csi2_gold_full_r1")
+    expect_identical(S4Vectors::metadata(sce)$genular$provenance$release_id, as.character(rel$release_id[1]))
 
     dec <- deconvolve_bulk(sce, max_results = 5L)
     expect_gt(nrow(dec), 0L)

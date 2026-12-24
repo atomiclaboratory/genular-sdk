@@ -6,6 +6,9 @@
 .cacheable_post_prefixes <- c(
   "/api/v1/gene/search",
   "/api/v1/gene/contexts",
+  "/api/v1/genes/",
+  "/api/v1/phenotypes/",
+  "/api/v1/ecosystem/",
   "/api/v1/csi2/archival-lookup",
   "/api/v1/cells/search",
   "/api/v1/cells/suggest",

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "genular"
-version = "2.2.0"
+version = "2.3.0"
 description = "Official Python SDK and CLI for the Genular Human Cell Significance Index (CSI) Single-Cell Atlas, Target Search, State Restoration, Expression Explorer, Proteome Atlas, and Multi-Omic Knowledgebase"
 readme = "README.md"
 license = { text = "MIT" }

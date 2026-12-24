@@ -582,3 +582,179 @@ def score_cohort_csi(
         "comparisons": shift_df,
     }
     return shift_df
+
+
+def harmonize_adata_var(
+    adata: Any,
+    *,
+    var_col: str | None = None,
+    fix_excel_dates: bool = True,
+    aggregate_duplicates: str = "sum",
+    drop_unmapped: bool = False,
+    chunk_size: int = 500,
+    copy: bool = True,
+    client: GenularClient | None = None,
+) -> Any:
+    """Harmonize messy `AnnData` feature names (Ensembl, legacy HGNC, CD aliases, Excel-corrupted names) to canonical HGNC symbols.
+
+    Resolves `adata.var_names` (or `adata.var[var_col]`) via `POST /api/v1/genes/harmonize`,
+    attaches canonical metadata columns (`original_id`, `canonical_symbol`, `ncbi_gene_id`,
+    `ensembl_id`, `hgnc_id`, `matched_via`, `has_csi`, `mgi_id`) to `adata.var`, merges duplicate
+    aliases mapping to the same canonical gene across both sparse and dense matrices, and records
+    harmonization provenance in `adata.uns["genular_harmonize"]`.
+
+    Parameters
+    ----------
+    adata:
+        Input `AnnData` object.
+    var_col:
+        Optional column in `adata.var` containing IDs to harmonize (defaults to `adata.var_names`).
+    fix_excel_dates:
+        Rescue Excel date-corrupted gene symbols such as `1-Mar` -> `MARCHF1` and `2-Sep` -> `SEPTIN2`.
+    aggregate_duplicates:
+        How to combine multiple features collapsing onto the same canonical HGNC symbol:
+        `'sum'` (default, ideal for UMI counts), `'mean'`, or `'first'`.
+    drop_unmapped:
+        If `True`, removes features that did not map to a canonical human gene. If `False`,
+        preserves unmapped features under their original names.
+    copy:
+        Returns a new `AnnData` object when `True` (default; always returns the harmonized `AnnData`).
+    """
+    if aggregate_duplicates not in {"sum", "mean", "first"}:
+        raise GenularValidationError("aggregate_duplicates must be 'sum', 'mean', or 'first'.")
+    if var_col is not None and var_col not in adata.var.columns:
+        raise GenularValidationError(f"Column '{var_col}' not found in `adata.var`.")
+
+    cl = client or get_client()
+    raw_ids = (
+        adata.var[var_col].astype(str).tolist()
+        if var_col is not None
+        else [str(v) for v in adata.var_names]
+    )
+    if not raw_ids:
+        raise GenularValidationError("AnnData has zero features to harmonize.")
+
+    harm_df = cl.genes.harmonize(
+        raw_ids,
+        fix_excel_dates=fix_excel_dates,
+        include_mane=False,
+        chunk_size=chunk_size,
+        as_dataframe=True,
+    )
+    assert isinstance(harm_df, pd.DataFrame)
+
+    # Align strictly by input position
+    if len(harm_df) != len(raw_ids):
+        by_inp = {str(r["input"]): r for _, r in harm_df.iterrows()}
+        aligned_rows = [by_inp.get(rid, {"input": rid, "status": "unmapped"}) for rid in raw_ids]
+        harm_df = pd.DataFrame(aligned_rows)
+
+    var_df = adata.var.copy()
+    var_df["original_id"] = raw_ids
+    var_df["canonical_symbol"] = harm_df["symbol"].values if "symbol" in harm_df.columns else None
+    var_df["ncbi_gene_id"] = harm_df["ncbi_gene_id"].values if "ncbi_gene_id" in harm_df.columns else None
+    var_df["ensembl_id"] = harm_df["ensembl_id"].values if "ensembl_id" in harm_df.columns else None
+    var_df["hgnc_id"] = harm_df["hgnc_id"].values if "hgnc_id" in harm_df.columns else None
+    var_df["matched_via"] = harm_df["matched_via"].values if "matched_via" in harm_df.columns else None
+    var_df["has_csi"] = harm_df["has_csi"].values if "has_csi" in harm_df.columns else False
+    var_df["mgi_id"] = harm_df["mgi_id"].values if "mgi_id" in harm_df.columns else None
+    var_df["harmonize_status"] = harm_df["status"].values if "status" in harm_df.columns else "unmapped"
+
+    target_names: list[str | None] = []
+    for orig, sym, st in zip(
+        raw_ids,
+        var_df["canonical_symbol"].tolist(),
+        var_df["harmonize_status"].tolist(),
+        strict=True,
+    ):
+        if st != "unmapped" and sym is not None and pd.notna(sym) and str(sym).strip():
+            target_names.append(str(sym).strip())
+        elif drop_unmapped:
+            target_names.append(None)
+        else:
+            target_names.append(str(orig))
+
+    keep_indices = [idx for idx, nm in enumerate(target_names) if nm is not None]
+    kept_names = [target_names[idx] for idx in keep_indices]
+    assert all(nm is not None for nm in kept_names)
+
+    # Group kept column indices by target canonical symbol preserving first-seen order
+    unique_names: list[str] = []
+    name_to_group: dict[str, int] = {}
+    col_groups: list[list[int]] = []
+    for orig_idx, nm in zip(keep_indices, kept_names, strict=True):
+        assert nm is not None
+        g_idx = name_to_group.get(nm)
+        if g_idx is None:
+            name_to_group[nm] = len(unique_names)
+            unique_names.append(nm)
+            col_groups.append([orig_idx])
+        else:
+            col_groups[g_idx].append(orig_idx)
+
+    # Vectorized sparse/dense feature aggregation via indicator matrix M (n_old_vars x n_new_vars)
+    from scipy import sparse as _sp
+
+    X_old = adata.X
+    n_old_vars = adata.shape[1]
+    n_new_vars = len(unique_names)
+    has_dups = any(len(g) > 1 for g in col_groups)
+
+    if not has_dups and len(keep_indices) == n_old_vars:
+        X_new = X_old.copy() if copy else X_old
+        new_var = var_df.copy()
+        new_var.index = pd.Index(unique_names, dtype="object")
+    else:
+        rows_m: list[int] = []
+        cols_m: list[int] = []
+        vals_m: list[float] = []
+        rep_indices: list[int] = []
+        for new_j, grp in enumerate(col_groups):
+            rep_indices.append(grp[0])
+            if aggregate_duplicates == "first":
+                rows_m.append(grp[0])
+                cols_m.append(new_j)
+                vals_m.append(1.0)
+            else:
+                w = 1.0 / float(len(grp)) if aggregate_duplicates == "mean" else 1.0
+                for old_i in grp:
+                    rows_m.append(old_i)
+                    cols_m.append(new_j)
+                    vals_m.append(w)
+
+        M = _sp.csc_matrix((vals_m, (rows_m, cols_m)), shape=(n_old_vars, n_new_vars), dtype=np.float32)
+        if _sp.issparse(X_old):
+            X_new = (X_old @ M).tocsr()
+        else:
+            X_new = np.asarray(X_old) @ M.toarray()
+
+        new_var = var_df.iloc[rep_indices].copy()
+        new_var["merged_input_count"] = [len(g) for g in col_groups]
+        new_var.index = pd.Index(unique_names, dtype="object")
+
+    try:
+        import anndata as _ad
+
+        out_adata = _ad.AnnData(
+            X=X_new,
+            obs=adata.obs.copy(),
+            var=new_var,
+            uns=dict(adata.uns),
+            obsm={k: v.copy() for k, v in adata.obsm.items()} if hasattr(adata, "obsm") else None,
+        )
+    except ImportError:
+        out_adata = adata.copy() if copy else adata
+        out_adata.X = X_new
+        out_adata.var = new_var
+
+    out_adata.uns["genular_harmonize"] = {
+        "n_input_features": len(raw_ids),
+        "n_output_features": len(unique_names),
+        "n_duplicates_collapsed": int(sum(max(0, len(g) - 1) for g in col_groups)),
+        "aggregate_duplicates": aggregate_duplicates,
+        "drop_unmapped": drop_unmapped,
+        "summary": harm_df.attrs.get("harmonize_summary", {}),
+        "provenance": harm_df.attrs.get("genular_provenance", {}),
+        "mapping_table": harm_df,
+    }
+    return out_adata

@@ -5,6 +5,7 @@ from .cells import CellsEndpoint
 from .cohort import CohortEndpoint
 from .discovery import DiscoveryEndpoint
 from .diseases import DiseasesEndpoint
+from .ecosystem import EcosystemEndpoint
 from .expression import ExpressionEndpoint
 from .genes import GenesEndpoint
 from .interactome import InteractomeEndpoint
@@ -21,6 +22,7 @@ __all__ = [
     "CohortEndpoint",
     "DiscoveryEndpoint",
     "DiseasesEndpoint",
+    "EcosystemEndpoint",
     "ExpressionEndpoint",
     "GenesEndpoint",
     "InteractomeEndpoint",

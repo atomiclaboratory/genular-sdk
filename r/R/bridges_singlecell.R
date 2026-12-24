@@ -542,3 +542,105 @@ score_seurat_cohort_csi <- function(
     as_tibble = TRUE
   )
 }
+
+#' Harmonize Feature Names on a Seurat Object to Canonical Human HGNC Symbols
+#'
+#' Resolves messy assay feature names (versioned Ensembl IDs, obsolete HGNC
+#' symbols, CD aliases, or Excel date-mangled symbols) on a `Seurat` (v4/v5)
+#' object using `harmonize_gene_ids()`. Collapses duplicate aliases mapping to
+#' the same canonical gene by summing sparse count/expression rows cleanly via
+#' `Matrix` multiplication, and records the full mapping table in
+#' `SeuratObject::Misc(object, "genular_harmonize")`.
+#'
+#' @param object A `Seurat` object.
+#' @param assay Optional assay name (defaults to `SeuratObject::DefaultAssay(object)`).
+#' @param fix_excel_dates Logical; rescue Excel date-corrupted gene symbols
+#'   (`TRUE` default).
+#' @param drop_unmapped Logical; drop features that did not map to a canonical
+#'   human gene (`FALSE` default preserves unmapped names).
+#' @param chunk_size Integer batch size for `harmonize_gene_ids()` (default `500L`).
+#' @param use_cache Logical; use local RDS cache (`TRUE` default).
+#' @return A harmonized `Seurat` object with canonical HGNC feature names and
+#'   provenance attached under `SeuratObject::Misc(object, "genular_harmonize")`.
+#' @examples
+#' \dontrun{
+#' seurat_clean <- harmonize_seurat_genes(seurat_obj)
+#' }
+#' @export
+harmonize_seurat_genes <- function(
+    object,
+    assay = NULL,
+    fix_excel_dates = TRUE,
+    drop_unmapped = FALSE,
+    chunk_size = 500L,
+    use_cache = TRUE) {
+  if (!requireNamespace("SeuratObject", quietly = TRUE) || !requireNamespace("Matrix", quietly = TRUE)) {
+    rlang::abort("Install `SeuratObject` and `Matrix` to use `harmonize_seurat_genes()`.")
+  }
+  assay_use <- assay %||% SeuratObject::DefaultAssay(object)
+  mat <- .get_seurat_matrix(object, assay_use)
+  raw_feats <- rownames(mat)
+  if (length(raw_feats) == 0L) {
+    rlang::abort("Assay has zero features to harmonize.", class = c("genular_validation_error", "genular_error"))
+  }
+
+  harm <- harmonize_gene_ids(
+    raw_feats,
+    fix_excel_dates = fix_excel_dates,
+    include_mane = FALSE,
+    chunk_size = chunk_size,
+    as_tibble = TRUE,
+    use_cache = use_cache
+  )
+
+  # Map each input feature cleanly in order
+  sym_by_in <- stats::setNames(as.character(harm$symbol), as.character(harm$input))
+  st_by_in <- stats::setNames(as.character(harm$status), as.character(harm$input))
+
+  targets <- character(length(raw_feats))
+  keep <- logical(length(raw_feats))
+  for (i in seq_along(raw_feats)) {
+    rf <- raw_feats[i]
+    st <- st_by_in[[rf]] %||% "unmapped"
+    sy <- sym_by_in[[rf]] %||% NA_character_
+    if (!identical(st, "unmapped") && !is.na(sy) && nzchar(sy)) {
+      targets[i] <- sy
+      keep[i] <- TRUE
+    } else if (!isTRUE(drop_unmapped)) {
+      targets[i] <- rf
+      keep[i] <- TRUE
+    } else {
+      keep[i] <- FALSE
+    }
+  }
+
+  keep_idx <- which(keep)
+  kept_targets <- targets[keep_idx]
+  uniq_targets <- unique(kept_targets)
+  group_idx <- match(kept_targets, uniq_targets)
+
+  # Sparse indicator matrix M (n_new x n_old) collapses duplicate aliases in one matmul
+  M <- Matrix::sparseMatrix(
+    i = group_idx,
+    j = keep_idx,
+    x = 1,
+    dims = c(length(uniq_targets), nrow(mat))
+  )
+  new_mat <- M %*% mat
+  rownames(new_mat) <- uniq_targets
+  colnames(new_mat) <- colnames(mat)
+
+  meta_df <- as.data.frame(object[[]])
+  new_obj <- SeuratObject::CreateSeuratObject(counts = new_mat, meta.data = meta_df, assay = assay_use)
+  SeuratObject::Idents(new_obj) <- SeuratObject::Idents(object)
+  SeuratObject::Misc(new_obj, slot = "genular_harmonize") <- list(
+    assay = assay_use,
+    n_input_features = length(raw_feats),
+    n_output_features = length(uniq_targets),
+    n_duplicates_collapsed = length(kept_targets) - length(uniq_targets),
+    drop_unmapped = isTRUE(drop_unmapped),
+    provenance = genular_provenance(harm),
+    mapping_table = harm
+  )
+  new_obj
+}

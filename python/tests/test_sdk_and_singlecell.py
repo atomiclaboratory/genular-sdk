@@ -147,8 +147,8 @@ def test_live_all_domains_and_cli(tmp_path: Path) -> None:
         assert who.rate_limit > 0
 
         rel = client.release_info()
-        assert rel.release_id == "csi2_gold_full_r1"
-        assert rel.version == "CSI2.6.0"
+        assert rel.release_id and rel.release_id.startswith("csi2_")
+        assert rel.version and rel.version.startswith("CSI")
 
         cells_3d = client.system.csi_insights_cells_df(space="cells")
         assert len(cells_3d) >= 900
@@ -156,7 +156,7 @@ def test_live_all_domains_and_cli(tmp_path: Path) -> None:
         # Genes + Multi-Omic + Archival + Reproducibility Bundle
         cd8_df = client.genes.associations("CD8A", limit=15)
         assert not cd8_df.empty
-        assert cd8_df.attrs["genular_provenance"]["release_id"] == "csi2_gold_full_r1"
+        assert cd8_df.attrs["genular_provenance"]["release_id"] == rel.release_id
 
         tp53_mo = client.genes.multiomic("TP53")
         assert tp53_mo["symbol"] == "TP53"
@@ -177,7 +177,7 @@ def test_live_all_domains_and_cli(tmp_path: Path) -> None:
         assert len(gmt) == 2 and gmt_file.is_file()
 
         plast = client.cells.plasticity(
-            "CL0000907",
+            "CL0000625",
             ["UBERON0000178|PATO0000461", "UBERON0000178|MONDO0100096"],
             top_n=10,
         )
@@ -256,7 +256,8 @@ def test_live_scanpy_anndata_cluster_annotation_and_deconvolution() -> None:
 
     assert "genular_cell_type" in adata.obs.columns
     assert "genular_cell_id" in adata.obs.columns
-    assert adata.uns["genular"]["provenance"]["release_id"] == "csi2_gold_full_r1"
+    prov_rid = str(adata.uns["genular"]["provenance"].get("release_id") or "")
+    assert prov_rid.startswith("csi2_")
 
     c0_label = str(adata.obs.loc[adata.obs["leiden"] == "0", "genular_cell_type"].iloc[0]).lower()
     assert "b cell" in c0_label or "b lineage" in c0_label

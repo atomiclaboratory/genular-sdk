@@ -146,3 +146,56 @@ class DiseasesEndpoint:
             return data
         df = pd.DataFrame(data.get("results") or [])
         return attach_provenance(df, data, endpoint="/api/v1/disease/contexts")
+
+    def phenotype_to_cells(
+        self,
+        phenotypes: list[str] | str,
+        *,
+        match_mode: str = "union",
+        min_term_matches: int = 1,
+        top_cells: int = 30,
+        as_dataframe: bool = False,
+        use_cache: bool = True,
+    ) -> pd.DataFrame | dict[str, Any]:
+        """Map HPO phenotype IDs (`['HP:0002721', 'HP:0001875']`) or clinical symptom names to disease genes and converging CSI cell types."""
+        if isinstance(phenotypes, str):
+            terms = [t.strip() for t in phenotypes.split(",") if t.strip()]
+        else:
+            terms = [str(t).strip() for t in phenotypes if str(t).strip()]
+        if not terms:
+            raise GenularValidationError("Provide at least one HPO ID (e.g. 'HP:0002721') or phenotype name.")
+        if match_mode not in {"union", "intersection"}:
+            raise GenularValidationError("match_mode must be 'union' or 'intersection'.")
+
+        data = self._t.request_json(
+            "POST",
+            "/api/v1/phenotypes/to-cells",
+            json_body={
+                "phenotypes": terms[:25],
+                "match_mode": match_mode,
+                "min_term_matches": max(1, int(min_term_matches)),
+                "top_cells": max(1, min(100, int(top_cells))),
+            },
+            use_cache=use_cache,
+        )
+        df_cells = attach_provenance(
+            pd.DataFrame(data.get("cell_convergence") or []),
+            data,
+            endpoint="/api/v1/phenotypes/to-cells",
+        )
+        if as_dataframe:
+            return df_cells
+        df_genes = attach_provenance(
+            pd.DataFrame(data.get("genes") or []),
+            data,
+            endpoint="/api/v1/phenotypes/to-cells",
+        )
+        return {
+            "summary": data.get("summary") or {},
+            "resolved_phenotypes": pd.DataFrame(data.get("resolved_phenotypes") or []),
+            "unresolved_phenotypes": list(data.get("unresolved_phenotypes") or []),
+            "genes": df_genes,
+            "cell_convergence": df_cells,
+            "release_id": data.get("release_id"),
+            "compute_ms": data.get("compute_ms"),
+        }

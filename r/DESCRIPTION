@@ -1,7 +1,7 @@
 Package: genular
 Type: Package
 Title: Interface to the 'Genular' Single-Cell Atlas and Multi-Omic API
-Version: 2.2.0
+Version: 2.3.0
 Authors@R: c(
     person(
       given = "Ivan",

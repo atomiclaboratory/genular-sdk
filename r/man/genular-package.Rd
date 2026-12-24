@@ -18,12 +18,12 @@ Useful links:
 
 }
 \author{
-\strong{Maintainer}: Ivan Tomic \email{ivan@atomic-lab.org} (aTomic Laboratory) [copyright holder]
+\strong{Maintainer}: Ivan Tomic \email{ivan@atomic-lab.org} (affiliation: aTomic Laboratory) [copyright holder]
 
 Authors:
 \itemize{
-  \item Ivan Tomic \email{ivan@atomic-lab.org} (aTomic Laboratory) [copyright holder]
-  \item Adriana Tomic \email{adriana@atomic-lab.org} (aTomic Laboratory) [copyright holder]
+  \item Ivan Tomic \email{ivan@atomic-lab.org} (affiliation: aTomic Laboratory) [copyright holder]
+  \item Adriana Tomic \email{adriana@atomic-lab.org} (affiliation: aTomic Laboratory) [copyright holder]
 }
 
 }

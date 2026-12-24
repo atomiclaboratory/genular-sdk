@@ -15,6 +15,7 @@ from .endpoints import (
     CohortEndpoint,
     DiscoveryEndpoint,
     DiseasesEndpoint,
+    EcosystemEndpoint,
     ExpressionEndpoint,
     GenesEndpoint,
     InteractomeEndpoint,
@@ -79,6 +80,7 @@ class GenularClient:
         self.therapeutics = TherapeuticsEndpoint(self._transport)
         self.expression = ExpressionEndpoint(self._transport)
         self.discovery = DiscoveryEndpoint(self._transport)
+        self.ecosystem = EcosystemEndpoint(self._transport)
         self.proteome = ProteomeEndpoint(self._transport)
 
     def __repr__(self) -> str:

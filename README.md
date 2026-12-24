@@ -25,9 +25,9 @@ The **Cell Significance Index (CSI)** provides a calibrated, multi-cohort replic
 
 | Directory | Package | Version | Highlights |
 | :--- | :--- | :--- | :--- |
-| [`python/`](python/) | `genular` (Python >= 3.10) | `2.2.0` | Typed `httpx`/`pandas`/`pydantic` SDK, CLI (`genular`), Scanpy & `AnnData` bridges (`genular.tl`, `genular.pl`), release-bound local disk cache |
-| [`r/`](r/) | `genular` (R >= 4.1) | `2.2.0` | `httr2`/`tibble` SDK with `genular_provenance()`, native `Seurat` & `SingleCellExperiment` bridges, `igraph` networks, colorblind-safe `ggplot2` plots |
-| [`examples/`](examples/) | Bioinformatics Recipes | `2.2.0` | Five verified Python & R end-to-end pipelines built around CSI significance mapping, local discovery calibration & ΔCSI shifts, whole-body target safety, same-organ State Restoration, and cross-organ cellular plasticity |
+| [`python/`](python/) | `genular` (Python >= 3.10) | `2.3.0` | Typed `httpx`/`pandas`/`pydantic` SDK, CLI (`genular`), Scanpy & `AnnData` bridges (`genular.tl`, `genular.pl`), ID harmonization, multi-omic triage, proteomics cell-origin, locus/HPO & tri-modal verification |
+| [`r/`](r/) | `genular` (R >= 4.1) | `2.3.0` | `httr2`/`tibble` SDK with `genular_provenance()`, native `Seurat` & `SingleCellExperiment` bridges, ID harmonization, multi-omic triage, proteomics cell-origin, locus/HPO & tri-modal verification |
+| [`examples/`](examples/) | Bioinformatics Recipes | `2.3.0` | Eleven verified Python & R end-to-end pipelines covering CSI discovery, cohort auditing, target safety, State Restoration, plasticity, ID harmonization, hit-list triage, proteomics, locus/HPO, tri-modal verification, and CITE-seq/flow panels |
 
 ---
 
@@ -35,13 +35,19 @@ The **Cell Significance Index (CSI)** provides a calibrated, multi-cohort replic
 
 Every recipe is verified end-to-end against the live Genular API in both **Python** and **R**:
 
-| # | Recipe | Core Scientific Question Answered by CSI | Scripts |
+| # | Recipe | Core Scientific Question Answered | Scripts |
 | :---: | :--- | :--- | :--- |
 | **01** | **Gene-to-Cell Significance Mapping (`primary` / `sibling` / `lineage`)** | Separates true biological significance from raw expression abundance on `CD8A`, `FOXP3`, and `MS4A1`, attaches immutable release provenance, and ranks Class A/B replicated markers for `CL0000625`. | [Python](examples/01_csi_baselines_and_marker_discovery.py) · [R](examples/01_csi_baselines_and_marker_discovery.R) |
 | **02** | **Calibrating Local Single-Cell Discoveries & Cohort ΔCSI Shift** | Plugs directly into real 10x PBMC 3k (`Scanpy`) and `Seurat v5` (`pbmc_small`): separates replicated anchors from ribosomal/ambient/stress DE artifacts, maps Cell Ontology references, and quantifies 26-donor COVID-19 `+ΔCSI` disease programs. | [Python](examples/02_scanpy_seurat_csi_audit_and_annotation.py) · [R](examples/02_scanpy_seurat_csi_audit_and_annotation.R) |
 | **03** | **Whole-Body Parenchymal Target Safety & Rescue Logic Gates** | Quantifies healthy solid-organ off-tumor liability across 12 human organ systems (`MS4A1` safe control vs. `MSLN` rescued by `MSLN AND ITGB6` vs. `ERBB2` healthy airway secretory drilldown), with optional surface-panel compilation. | [Python](examples/03_cart_target_safety_and_logic_gates.py) · [R](examples/03_cart_target_safety_and_logic_gates.R) |
 | **04** | **Same-Organ Disease-to-Health State Restoration & Pharmacology** | Contrasts matched adult cell states strictly inside the same organ (Ulcerative Colitis in Colon; Pulmonary Fibrosis in Lung) to rank directional clinical drugs, compare 12-organ Hill therapeutic windows, and inspect `IL1B` modality routing. | [Python](examples/04_disease_state_restoration_drug_repurposing.py) · [R](examples/04_disease_state_restoration_drug_repurposing.R) |
 | **05** | **Cross-Organ Cellular Plasticity, Contextual PPIs & CSI Signatures** | Maps tissue-imprinted macrophage (`CL0000235`) specialization across Lung, Ileum, Liver, and Kidney; builds CSI-weighted contextual STRING PPI networks (`NetworkX` / `igraph`); exports Class A/B `.gmt` sets; and verifies bulk deconvolution. | [Python](examples/05_cell_plasticity_gsea_deconvolution_networks.py) · [R](examples/05_cell_plasticity_gsea_deconvolution_networks.R) |
+| **06** | **Messy-ID Harmonization & AnnData / Seurat Bridge** | Batch-resolves versioned Ensembl IDs, obsolete HGNC symbols (`C10orf54`, `MARCH1`), CD aliases, UniProt FASTA/isoform tokens, MANE RefSeq, mouse `MGI:` orthologs, and Excel date-mangled names (`1-Mar`, `2-Sep`), plus sparse `AnnData` / `Seurat` harmonization. | [Python](examples/06_messy_id_harmonization_and_singlecell_bridge.py) · [R](examples/06_messy_id_harmonization_and_singlecell_bridge.R) |
+| **07** | **Multi-Omic Hit-List Triage & Prioritization Matrix** | Batch-enriches 25 GWAS/CRISPR hits with peak CSI cell states, 12-organ safety, clinical drugs, ClinGen dosage/validity, ClinVar pathogenic counts, and rodent orthologs across `therapeutic_target` and `clinical_genetics` modes. | [Python](examples/07_multiomic_hit_list_triage.py) · [R](examples/07_multiomic_hit_list_triage.R) |
+| **08** | **Proteomics & Plasma Secretome -> Single-Cell Origin Bridge** | Splits DIA-NN / MaxQuant UniProt protein groups with `log2FC`, annotates membrane/secreted topology & soluble-sink risks, and runs hypergeometric BH FDR cellular-origin enrichment across all human proteins. | [Python](examples/08_proteomics_secretome_cell_origin.py) · [R](examples/08_proteomics_secretome_cell_origin.R) |
+| **09** | **GRCh38 Genomic Locus & HPO Phenotypes -> Causal Cell Types** | Maps `chr17:39500000-40000000` (`17q12-q21.1`) and HPO symptoms (`HP:0002721`, `HP:0001875`) to overlapping/disease genes and FDR-ranked converging human cell states. | [Python](examples/09_genomic_locus_and_hpo_phenotype_to_cells.py) · [R](examples/09_genomic_locus_and_hpo_phenotype_to_cells.R) |
+| **10** | **Tri-Modal Verification (Genular CSI x Esther x Leonore)** | Orthogonally verifies markers and `CL0000625` across Genular CSI, Esther held-out scRNA & Xenium-377 spatial cohorts, and Leonore 13 live flow cytometry cohorts. | [Python](examples/10_trimodal_cross_platform_verification.py) · [R](examples/10_trimodal_cross_platform_verification.R) |
+| **11** | **CITE-seq / Flow Antibody Panel & Mouse Ortholog Audit** | Translates a 14-marker flow/CITE-seq panel, flags multi-subunit complexes (`CD3`, `CD16`, `HLA-DR`), attaches live Leonore cohort counts, and flags human-specific targets lacking mouse orthologs (`CEACAM8` / `CD66b`). | [Python](examples/11_citeseq_flow_panel_and_mouse_ortholog_check.py) · [R](examples/11_citeseq_flow_panel_and_mouse_ortholog_check.R) |
 
 ---
 

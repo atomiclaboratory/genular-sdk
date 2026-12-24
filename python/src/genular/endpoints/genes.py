@@ -402,3 +402,248 @@ class GenesEndpoint:
             raise GenularValidationError("gene (HGNC symbol or NCBI Gene ID) is required.")
         enc = quote(raw, safe="")
         return self._t.request_json("GET", f"/api/v1/gene/{enc}/modality", use_cache=use_cache)
+
+    def harmonize(
+        self,
+        identifiers: list[str | int],
+        *,
+        fix_excel_dates: bool = True,
+        include_mane: bool = True,
+        chunk_size: int = 500,
+        as_dataframe: bool = True,
+        use_cache: bool = True,
+    ) -> pd.DataFrame | dict[str, Any]:
+        """Batch-harmonize mixed gene/protein IDs into canonical human symbols, Ensembl, UniProt, MANE Select, and MGI/RGD orthologs.
+
+        Supports HGNC symbols, obsolete/previous symbols (`C10orf54` -> `VSIR`), CD/protein aliases (`CD20`, `HER2`, `PD-1`),
+        versioned Ensembl (`ENSG...16`, `ENST...`, `ENSP...`), RefSeq (`NM_`, `NP_`), UniProt accessions (including FASTA
+        headers and `-2` isoforms), NCBI Entrez IDs, `HGNC:...`, mouse `MGI:...`, rat `RGD:...`, and optional rescue of
+        Excel date-corrupted gene names (`1-Mar` -> `MARCHF1`, `2-Sep` -> `SEPTIN2`). Automatically chunks large lists.
+        """
+        clean = [str(x).strip() for x in identifiers if str(x).strip()]
+        if not clean:
+            raise GenularValidationError("Provide at least one identifier to harmonize.")
+
+        step = max(1, min(1000, int(chunk_size)))
+        all_rows: list[dict[str, Any]] = []
+        last_data: dict[str, Any] = {}
+        totals: dict[str, int] = {
+            "total_input": 0,
+            "matched": 0,
+            "ambiguous": 0,
+            "unmapped": 0,
+            "excel_rescued": 0,
+            "with_csi": 0,
+        }
+
+        for i in range(0, len(clean), step):
+            batch = clean[i : i + step]
+            data = self._t.request_json(
+                "POST",
+                "/api/v1/genes/harmonize",
+                json_body={
+                    "identifiers": batch,
+                    "fix_excel_dates": bool(fix_excel_dates),
+                    "include_mane": bool(include_mane),
+                },
+                use_cache=use_cache,
+            )
+            last_data = data
+            rows = data.get("results") or []
+            if isinstance(rows, list):
+                all_rows.extend(rows)
+            summ = data.get("summary") or {}
+            for k in totals:
+                totals[k] += int(summ.get(k) or 0)
+
+        if not as_dataframe:
+            return {"status": "success", "summary": totals, "results": all_rows}
+        df = pd.DataFrame(all_rows)
+        df.attrs["harmonize_summary"] = totals
+        return attach_provenance(df, last_data, endpoint="/api/v1/genes/harmonize")
+
+    def triage(
+        self,
+        identifiers: list[str | int],
+        *,
+        ranking_mode: str = "balanced",
+        include_convergence: bool = False,
+        chunk_size: int = 200,
+        as_dataframe: bool = True,
+        use_cache: bool = True,
+    ) -> pd.DataFrame | dict[str, Any]:
+        """Multi-omic hit-list triage joining CSI cell states, target safety, clinical drugs, ClinGen, ClinVar, and orthologs.
+
+        Parameters
+        ----------
+        identifiers:
+            Mixed gene symbols, Ensembl IDs, Entrez IDs, or UniProt accessions (auto-chunked by `chunk_size <= 250`).
+        ranking_mode:
+            One of `'balanced'`, `'therapeutic_target'`, `'clinical_genetics'`, or `'biomarker'`.
+        include_convergence:
+            When `True`, also returns FDR-ranked converging human cell types (`cell_convergence`).
+        """
+        clean = [str(x).strip() for x in identifiers if str(x).strip()]
+        if not clean:
+            raise GenularValidationError("Provide at least one gene identifier to triage.")
+        if ranking_mode not in {"balanced", "therapeutic_target", "clinical_genetics", "biomarker"}:
+            raise GenularValidationError(
+                "ranking_mode must be 'balanced', 'therapeutic_target', 'clinical_genetics', or 'biomarker'."
+            )
+
+        step = max(1, min(250, int(chunk_size)))
+        all_rows: list[dict[str, Any]] = []
+        unmapped: list[str] = []
+        convergence_rows: list[dict[str, Any]] = []
+        last_data: dict[str, Any] = {}
+
+        # Request server-side cell convergence directly when single batch; for multi-batch, compute over full resolved IDs
+        multi_batch = len(clean) > step
+        for i in range(0, len(clean), step):
+            batch = clean[i : i + step]
+            data = self._t.request_json(
+                "POST",
+                "/api/v1/genes/triage",
+                json_body={
+                    "identifiers": batch,
+                    "ranking_mode": ranking_mode,
+                    "include_convergence": bool(include_convergence and not multi_batch),
+                },
+                use_cache=use_cache,
+            )
+            last_data = data
+            rows = data.get("results") or []
+            if isinstance(rows, list):
+                all_rows.extend(rows)
+            unmapped.extend(data.get("unmapped") or [])
+            if not multi_batch and include_convergence:
+                convergence_rows = list(data.get("cell_convergence") or [])
+
+        # Deduplicate merged batches by ncbi_gene_id and re-rank globally by priority_score
+        seen_nids: set[int] = set()
+        dedup_rows: list[dict[str, Any]] = []
+        for r in all_rows:
+            nid = r.get("ncbi_gene_id")
+            if nid is not None and int(nid) in seen_nids:
+                continue
+            if nid is not None:
+                seen_nids.add(int(nid))
+            dedup_rows.append(r)
+
+        dedup_rows.sort(
+            key=lambda r: (
+                -(float(r.get("priority_score") or 0.0)),
+                -(float(r.get("peak_csi") or 0.0)),
+            )
+        )
+        for rank_i, r in enumerate(dedup_rows, start=1):
+            r["priority_rank"] = rank_i
+
+        if multi_batch and include_convergence and seen_nids:
+            co_data = self._t.request_json(
+                "POST",
+                "/api/v1/proteome/cell-origin",
+                json_body={
+                    "identifiers": list(seen_nids)[:500],
+                    "top_cells": 25,
+                    "min_csi": 30.0,
+                    "include_gene_details": False,
+                },
+                use_cache=use_cache,
+            )
+            convergence_rows = list(co_data.get("cell_origins") or [])
+
+        df_genes = attach_provenance(pd.DataFrame(dedup_rows), last_data, endpoint="/api/v1/genes/triage")
+        if include_convergence:
+            df_conv = attach_provenance(pd.DataFrame(convergence_rows), last_data, endpoint="/api/v1/genes/triage")
+            return {
+                "genes": df_genes,
+                "cell_convergence": df_conv,
+                "unmapped": unmapped,
+                "ranking_mode": ranking_mode,
+            }
+        if not as_dataframe:
+            return {
+                "status": "success",
+                "ranking_mode": ranking_mode,
+                "results": dedup_rows,
+                "unmapped": unmapped,
+            }
+        return df_genes
+
+    def locus(
+        self,
+        region: str | None = None,
+        *,
+        flanking_kb: float = 0.0,
+        cytoband: str | None = None,
+        protein_coding_only: bool = False,
+        top_cells: int = 30,
+        as_dataframe: bool = False,
+        use_cache: bool = True,
+    ) -> pd.DataFrame | dict[str, Any]:
+        """Map a GRCh38 genomic interval (`'chr17:39500000-40000000'`) or cytoband (`'17q12'`) to overlapping genes & causal CSI cell states."""
+        params: dict[str, Any] = {
+            "flanking_kb": float(flanking_kb),
+            "protein_coding_only": "1" if protein_coding_only else "0",
+            "top_cells": max(1, min(100, int(top_cells))),
+        }
+        if region and str(region).strip():
+            params["region"] = str(region).strip()
+        elif cytoband and str(cytoband).strip():
+            params["cytoband"] = str(cytoband).strip()
+        else:
+            raise GenularValidationError("Provide either `region` (e.g. 'chr17:39500000-40000000') or `cytoband` (e.g. '17q12').")
+
+        data = self._t.request_json("GET", "/api/v1/genes/locus", params=params, use_cache=use_cache)
+        df_genes = attach_provenance(pd.DataFrame(data.get("genes") or []), data, endpoint="/api/v1/genes/locus")
+        if as_dataframe:
+            return df_genes
+        df_cells = attach_provenance(pd.DataFrame(data.get("cell_convergence") or []), data, endpoint="/api/v1/genes/locus")
+        return {
+            "locus": data.get("locus") or {},
+            "genes": df_genes,
+            "cell_convergence": df_cells,
+            "release_id": data.get("release_id"),
+            "compute_ms": data.get("compute_ms"),
+        }
+
+    def translate_panel(
+        self,
+        markers: list[str],
+        *,
+        chunk_size: int = 250,
+        as_dataframe: bool = True,
+        use_cache: bool = True,
+    ) -> pd.DataFrame | dict[str, Any]:
+        """Translate CITE-seq / flow antibody panels to canonical genes, Leonore cytometry cohorts, and mouse/rat ortholog readiness."""
+        clean = [str(m).strip() for m in markers if str(m).strip()]
+        if not clean:
+            raise GenularValidationError("Provide at least one antibody/surface marker name.")
+
+        step = max(1, min(250, int(chunk_size)))
+        all_rows: list[dict[str, Any]] = []
+        last_data: dict[str, Any] = {}
+        summary_acc: dict[str, int] = {}
+
+        for i in range(0, len(clean), step):
+            batch = clean[i : i + step]
+            data = self._t.request_json(
+                "POST",
+                "/api/v1/genes/translate-panel",
+                json_body={"markers": batch},
+                use_cache=use_cache,
+            )
+            last_data = data
+            rows = data.get("results") or []
+            if isinstance(rows, list):
+                all_rows.extend(rows)
+            for k, v in (data.get("summary") or {}).items():
+                if isinstance(v, (int, float)):
+                    summary_acc[k] = summary_acc.get(k, 0) + int(v)
+
+        if not as_dataframe:
+            return {"status": "success", "summary": summary_acc, "results": all_rows}
+        df = pd.DataFrame(all_rows)
+        df.attrs["panel_summary"] = summary_acc
+        return attach_provenance(df, last_data, endpoint="/api/v1/genes/translate-panel")

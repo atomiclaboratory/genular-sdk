@@ -1,4 +1,4 @@
-# `genular` R SDK (v2.2.0)
+# `genular` R SDK (v2.3.0)
 
 Programmatic R interface to the **Genular Human Single-Cell Atlas powered by the Cell Significance Index (CSI)**, **Target Search**, **Disease-to-Health State Restoration**, **Expression Explorer**, **Tissue Atlas**, **Cross-Axis Discovery Atlases**, **Proteome x CSI Atlas**, **Cohort Analysis**, and **Multi-Omic Clinical Knowledgebase**, with native **`Seurat`** and **`SingleCellExperiment`** bridges.
 
@@ -83,12 +83,22 @@ pw_rewiring <- get_pathway_disease_rewiring("R-HSA-168256", "MONDO0100096")
 macro_plasticity <- get_cell_organ_plasticity("CL0000235")
 covid_convergence <- get_disease_convergence("MONDO0100096")
 
-# 7. Proteome x CSI Sequence, Peptide Mapping & Domain Enrichment
+# 7. Proteome x CSI Sequence, Peptide Mapping, Table Annotation & Domain Enrichment
 egfr_prot <- get_proteome_gene("EGFR")
 pep_origin <- map_proteome_peptides(c("MELAALCRWGLLLALLPPGA"), as_tibble = TRUE)
+prot_res <- annotate_proteomics_table(df_diann, id_col = "Protein.Group", value_col = "log2FC")
 kinase_domains <- get_proteome_domains(query = "kinase", limit = 20)
 
-# 8. Native Seurat & SingleCellExperiment Cluster Annotation
+# 8. Multi-Omic Bottleneck Tools: ID Harmonization, Triage, Locus, HPO, Panel & Tri-Modal
+harm <- harmonize_gene_ids(c("ENSG00000141736.16", "C10orf54", "CD20", "1-Mar", "MGI:95410"))
+triage <- triage_genes(c("ERBB2", "MS4A1", "CD8A", "TP53", "BTK"), ranking_mode = "therapeutic_target")
+locus <- locus_to_cells("chr17:39500000-40000000", protein_coding_only = TRUE)
+hpo <- phenotype_to_cells(c("HP:0002721", "HP:0001875"))
+panel <- translate_marker_panel(c("CD3", "CD16", "CD20", "CD66b", "PD-1", "HLA-DR"))
+trimodal <- verify_trimodal_genes(c("CD8A", "MS4A1", "ERBB2"))
+
+# 9. Native Seurat & SingleCellExperiment Bridges
+seurat_obj <- harmonize_seurat_genes(seurat_obj, drop_unmapped = TRUE)
 seurat_obj <- annotate_seurat_clusters(seurat_obj, top_n = 25)
 sce_obj <- annotate_sce_clusters(sce_obj, cluster_col = "label", top_n = 25)
 ```

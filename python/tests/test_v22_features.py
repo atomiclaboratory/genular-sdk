@@ -29,7 +29,7 @@ requires_live_api = pytest.mark.skipif(
 
 
 def test_v22_version_and_namespaces() -> None:
-    assert gn.__version__ == "2.2.0"
+    assert gn.__version__ == "2.3.0"
     with gn.GenularClient(base_url="http://127.0.0.1", enable_cache=False) as client:
         for ns in (
             "system",
@@ -45,6 +45,7 @@ def test_v22_version_and_namespaces() -> None:
             "therapeutics",
             "expression",
             "discovery",
+            "ecosystem",
             "proteome",
         ):
             assert hasattr(client, ns), f"Missing namespace client.{ns}"

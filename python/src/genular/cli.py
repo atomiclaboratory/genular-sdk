@@ -571,6 +571,140 @@ def cmd_tissue(
     _render_df(df[cols] if cols else df, title=f"Tissue Markers :: {tinfo.get('name', tissue_id)}", max_rows=limit)
 
 
+@app.command("harmonize")
+def cmd_harmonize(
+    identifiers: str = typer.Argument(..., help="Comma-separated mixed gene/protein IDs (symbols, Ensembl, UniProt, CD, MGI, Excel dates)"),
+    no_excel_fix: bool = typer.Option(False, "--no-excel-fix", help="Disable rescue of Excel date-corrupted gene symbols"),
+    as_json: bool = typer.Option(False, "--json"),
+    base_url: str | None = typer.Option(None, "--base-url"),
+) -> None:
+    """Batch-harmonize messy gene and protein identifiers to canonical human HGNC/Ensembl/UniProt/MANE records."""
+    items = [x.strip() for x in identifiers.split(",") if x.strip()]
+    with _make_client(base_url=base_url) as client:
+        df = client.genes.harmonize(items, fix_excel_dates=not no_excel_fix, as_dataframe=True)
+    assert isinstance(df, pd.DataFrame)
+    if as_json:
+        console.print_json(df.to_json(orient="records"))
+        return
+    cols = [c for c in ("input", "status", "matched_via", "symbol", "ncbi_gene_id", "ensembl_id", "uniprot_id", "cd_antigen", "mgi_id", "has_csi") if c in df.columns]
+    _render_df(df[cols] if cols else df, title="Gene & Protein ID Harmonization", max_rows=40)
+
+
+@app.command("triage")
+def cmd_triage(
+    identifiers: str = typer.Argument(..., help="Comma-separated GWAS/CRISPR/RNA-seq hit genes"),
+    mode: str = typer.Option("balanced", "--mode", "-m", help="balanced | therapeutic_target | clinical_genetics | biomarker"),
+    as_json: bool = typer.Option(False, "--json"),
+    base_url: str | None = typer.Option(None, "--base-url"),
+) -> None:
+    """Prioritize a gene hit list across CSI cell specificity, target safety, clinical drugs, ClinGen, and ClinVar."""
+    items = [x.strip() for x in identifiers.split(",") if x.strip()]
+    with _make_client(base_url=base_url) as client:
+        df = client.genes.triage(items, ranking_mode=mode, as_dataframe=True)
+    assert isinstance(df, pd.DataFrame)
+    if as_json:
+        console.print_json(df.to_json(orient="records"))
+        return
+    cols = [c for c in ("priority_rank", "symbol", "priority_score", "top_cell_name", "peak_csi", "vital_organ_safety_pct", "top_drug_name", "clinvar_pathogenic", "clingen_top_disease") if c in df.columns]
+    _render_df(df[cols] if cols else df, title=f"Multi-Omic Hit-List Triage ({mode})", max_rows=30)
+
+
+@app.command("locus")
+def cmd_locus(
+    region: str = typer.Argument(..., help="GRCh38 region (e.g. chr17:39500000-40000000)"),
+    flanking_kb: float = typer.Option(0.0, "--flanking-kb", "-f"),
+    coding_only: bool = typer.Option(False, "--coding-only"),
+    as_json: bool = typer.Option(False, "--json"),
+    base_url: str | None = typer.Option(None, "--base-url"),
+) -> None:
+    """Map a GRCh38 genomic interval to overlapping human genes and converging CSI cell types."""
+    with _make_client(base_url=base_url) as client:
+        res = client.genes.locus(region, flanking_kb=flanking_kb, protein_coding_only=coding_only)
+    assert isinstance(res, dict)
+    if as_json:
+        console.print_json(
+            json.dumps(
+                {
+                    "locus": res.get("locus"),
+                    "genes": res["genes"].to_dict(orient="records"),
+                    "cell_convergence": res["cell_convergence"].to_dict(orient="records"),
+                }
+            )
+        )
+        return
+    df_g = res["genes"]
+    cols_g = [c for c in ("symbol", "gene_type", "grch38_start", "top_cell_name", "peak_csi", "clinvar_pathogenic", "top_drug_name") if c in df_g.columns]
+    _render_df(df_g[cols_g] if cols_g else df_g, title=f"Locus Genes :: {region}", max_rows=25)
+    df_c = res["cell_convergence"]
+    cols_c = [c for c in ("cell_id", "cell_name", "lineage", "n_matched_genes", "fold_enrichment", "fdr_q") if c in df_c.columns]
+    _render_df(df_c[cols_c] if cols_c else df_c, title=f"Converging CSI Cell States :: {region}", max_rows=15)
+
+
+@app.command("phenotypes")
+def cmd_phenotypes(
+    terms: str = typer.Argument(..., help="Comma-separated HPO IDs (HP:0002721,HP:0001875) or clinical symptom names"),
+    match_mode: str = typer.Option("union", "--mode", help="union | intersection"),
+    as_json: bool = typer.Option(False, "--json"),
+    base_url: str | None = typer.Option(None, "--base-url"),
+) -> None:
+    """Map HPO clinical phenotypes to disease genes and converging causal human cell types."""
+    items = [x.strip() for x in terms.split(",") if x.strip()]
+    with _make_client(base_url=base_url) as client:
+        res = client.diseases.phenotype_to_cells(items, match_mode=match_mode)
+    assert isinstance(res, dict)
+    if as_json:
+        console.print_json(
+            json.dumps(
+                {
+                    "summary": res.get("summary"),
+                    "genes": res["genes"].head(50).to_dict(orient="records"),
+                    "cell_convergence": res["cell_convergence"].to_dict(orient="records"),
+                }
+            )
+        )
+        return
+    df_c = res["cell_convergence"]
+    cols_c = [c for c in ("cell_id", "cell_name", "lineage", "n_matched_genes", "fold_enrichment", "fdr_q", "weighted_csi_score") if c in df_c.columns]
+    _render_df(df_c[cols_c] if cols_c else df_c, title=f"HPO -> Causal Human Cell Types ({match_mode})", max_rows=20)
+
+
+@app.command("panel")
+def cmd_panel(
+    markers: str = typer.Argument(..., help="Comma-separated CITE-seq or flow cytometry antibody markers (e.g. CD3,CD16,CD20,CD66b,PD-1,HLA-DR)"),
+    as_json: bool = typer.Option(False, "--json"),
+    base_url: str | None = typer.Option(None, "--base-url"),
+) -> None:
+    """Translate CITE-seq/flow antibody panels to canonical genes, Leonore cohorts, and mouse/rat ortholog checks."""
+    items = [x.strip() for x in markers.split(",") if x.strip()]
+    with _make_client(base_url=base_url) as client:
+        df = client.genes.translate_panel(items, as_dataframe=True)
+    assert isinstance(df, pd.DataFrame)
+    if as_json:
+        console.print_json(df.to_json(orient="records"))
+        return
+    cols = [c for c in ("input_marker", "canonical_symbol", "multi_subunit_complex", "is_surfaceome", "leonore_cohorts_count", "mgi_id", "preclinical_readiness") if c in df.columns]
+    _render_df(df[cols] if cols else df, title="CITE-seq / Flow Panel & Rodent Ortholog Audit", max_rows=30)
+
+
+@app.command("trimodal")
+def cmd_trimodal(
+    symbols: str = typer.Argument(..., help="Comma-separated HGNC gene symbols (e.g. CD8A,MS4A1,ERBB2,NKG7)"),
+    organ: str = typer.Option("", "--organ", "-o"),
+    as_json: bool = typer.Option(False, "--json"),
+    base_url: str | None = typer.Option(None, "--base-url"),
+) -> None:
+    """Cross-verify genes across Genular CSI, Esther held-out/Xenium cohorts, and Leonore flow cytometry."""
+    items = [x.strip() for x in symbols.split(",") if x.strip()]
+    with _make_client(base_url=base_url) as client:
+        df = client.ecosystem.verify_genes(items, organ=organ, as_dataframe=True)
+    assert isinstance(df, pd.DataFrame)
+    if as_json:
+        console.print_json(df.to_json(orient="records"))
+        return
+    cols = [c for c in ("symbol", "esther_lead_organ", "esther_lead_cell_type", "esther_lead_detect_prob_pct", "esther_xenium_cell_type", "leonore_channels", "leonore_cohort_count") if c in df.columns]
+    _render_df(df[cols] if cols else df, title="Tri-Modal Cross-Platform Verification (Genular x Esther x Leonore)", max_rows=25)
+
+
 def main() -> None:
     app()
 
