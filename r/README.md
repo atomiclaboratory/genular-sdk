@@ -7,7 +7,7 @@ The **Cell Significance Index (CSI)** provides a calibrated, multi-cohort replic
 - **Platform:** <https://genular.atomic-lab.org>
 - **API Documentation:** <https://genular.atomic-lab.org/api-docs/>
 - **Source Repository:** <https://github.com/atomiclaboratory/genular-sdk>
-- **Contact & Support:** `info@genular.com`
+- **Authors:** Ivan Tomic (`ivan@atomic-lab.org`), Adriana Tomic (`adriana@atomic-lab.org`), **aTomic Laboratory** (<https://atomic-lab.org>)
 
 ---
 
@@ -93,6 +93,6 @@ seurat_obj <- annotate_seurat_clusters(seurat_obj, top_n = 25)
 sce_obj <- annotate_sce_clusters(sce_obj, cluster_col = "label", top_n = 25)
 ```
 
-## License
+## Authors & License
 
-MIT License (`info@genular.com`).
+Developed at **aTomic Laboratory** (<https://atomic-lab.org>) by **Ivan Tomic** (`ivan@atomic-lab.org`) and **Adriana Tomic** (`adriana@atomic-lab.org`). Licensed under the MIT License.

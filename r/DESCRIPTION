@@ -2,10 +2,21 @@ Package: genular
 Type: Package
 Title: Interface to the 'Genular' Single-Cell Atlas and Multi-Omic API
 Version: 2.2.0
-Authors@R: person(
-    given = "Genular Systems Immunology Core",
-    email = "info@genular.com",
-    role = c("aut", "cre", "cph")
+Authors@R: c(
+    person(
+      given = "Ivan",
+      family = "Tomic",
+      email = "ivan@atomic-lab.org",
+      role = c("aut", "cre", "cph"),
+      comment = c(affiliation = "aTomic Laboratory")
+    ),
+    person(
+      given = "Adriana",
+      family = "Tomic",
+      email = "adriana@atomic-lab.org",
+      role = c("aut", "cph"),
+      comment = c(affiliation = "aTomic Laboratory")
+    )
   )
 Description: Provides a programmatic interface to the 'Genular' human
     single-cell atlas powered by the Cell Significance Index (CSI), Target Search,

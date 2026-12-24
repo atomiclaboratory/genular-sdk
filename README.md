@@ -5,7 +5,7 @@ Official **Python** and **R** client packages for the **[Genular Human Single-Ce
 - **Web Platform:** <https://genular.atomic-lab.org>
 - **Interactive API Docs:** <https://genular.atomic-lab.org/api-docs/>
 - **Free Academic API Keys:** <https://genular.atomic-lab.org/register> (instant Free Tier 1 activation for verified academic emails and ORCID)
-- **Contact & Support:** `info@genular.com`
+- **Authors:** Ivan Tomic (`ivan@atomic-lab.org`), Adriana Tomic (`adriana@atomic-lab.org`), **aTomic Laboratory** (<https://atomic-lab.org>)
 
 ---
 
@@ -147,6 +147,12 @@ drugs <- get_restoration_drugs("MONDO0005101", tissue_id = "UBERON0001155", max_
 See [`python/README.md`](python/README.md), [`r/README.md`](r/README.md), and [`examples/`](examples/) for full documentation and workflows.
 
 ---
+
+## Authors
+
+**aTomic Laboratory** (<https://atomic-lab.org>)
+- Ivan Tomic (`ivan@atomic-lab.org`)
+- Adriana Tomic (`adriana@atomic-lab.org`)
 
 ## Licensing
 

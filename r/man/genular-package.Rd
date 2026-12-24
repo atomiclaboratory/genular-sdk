@@ -12,17 +12,18 @@ Provides a programmatic interface to the 'Genular' human single-cell atlas power
 Useful links:
 \itemize{
   \item \url{https://genular.atomic-lab.org}
-  \item \url{https://genular.atomic-lab.org/api-docs/}
-  \item Report bugs at \url{https://genular.atomic-lab.org/contact}
+  \item \url{https://github.com/atomiclaboratory/genular-sdk}
+  \item Report bugs at \url{https://github.com/atomiclaboratory/genular-sdk/issues}
 }
 
 }
 \author{
-\strong{Maintainer}: Genular Systems Immunology Core \email{info@genular.com} [copyright holder]
+\strong{Maintainer}: Ivan Tomic \email{ivan@atomic-lab.org} (aTomic Laboratory) [copyright holder]
 
 Authors:
 \itemize{
-  \item Genular Systems Immunology Core \email{info@genular.com} [copyright holder]
+  \item Ivan Tomic \email{ivan@atomic-lab.org} (aTomic Laboratory) [copyright holder]
+  \item Adriana Tomic \email{adriana@atomic-lab.org} (aTomic Laboratory) [copyright holder]
 }
 
 }

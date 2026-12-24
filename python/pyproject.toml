@@ -10,10 +10,12 @@ readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"
 authors = [
-    { name = "Genular Systems Immunology Core", email = "info@genular.com" }
+    { name = "Ivan Tomic", email = "ivan@atomic-lab.org" },
+    { name = "Adriana Tomic", email = "adriana@atomic-lab.org" }
 ]
 maintainers = [
-    { name = "Genular Systems Immunology Core", email = "info@genular.com" }
+    { name = "Ivan Tomic", email = "ivan@atomic-lab.org" },
+    { name = "Adriana Tomic", email = "adriana@atomic-lab.org" }
 ]
 keywords = [
     "single-cell",

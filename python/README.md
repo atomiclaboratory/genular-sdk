@@ -7,7 +7,7 @@ The **Cell Significance Index (CSI)** provides a calibrated, multi-cohort replic
 - **Platform:** <https://genular.atomic-lab.org>
 - **API Documentation:** <https://genular.atomic-lab.org/api-docs/>
 - **Source Repository:** <https://github.com/atomiclaboratory/genular-sdk>
-- **Contact & Support:** `info@genular.com`
+- **Authors:** Ivan Tomic (`ivan@atomic-lab.org`), Adriana Tomic (`adriana@atomic-lab.org`), **aTomic Laboratory** (<https://atomic-lab.org>)
 
 ---
 
@@ -112,6 +112,6 @@ gn.tl.score_signatures(adata, cell_ids=["CL0000907", "CL0000236", "CL0000815"])
 deconv_df = gn.tl.deconvolve_pseudobulk(adata, sample_key="donor_id")
 ```
 
-## License
+## Authors & License
 
-MIT License. Developed by Genular (`info@genular.com`).
+Developed at **aTomic Laboratory** (<https://atomic-lab.org>) by **Ivan Tomic** (`ivan@atomic-lab.org`) and **Adriana Tomic** (`adriana@atomic-lab.org`). Licensed under the MIT License.

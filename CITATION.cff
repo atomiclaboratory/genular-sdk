@@ -3,8 +3,14 @@ title: "Genular Python and R SDKs"
 message: "If you use the Genular SDKs or Cell Significance Index (CSI) atlas in your research, please cite the Genular platform."
 type: software
 authors:
-  - name: "aTomic Lab (Genular Systems Immunology Core)"
-    website: "https://atomic-lab.org"
+  - family-names: "Tomic"
+    given-names: "Ivan"
+    email: "ivan@atomic-lab.org"
+    affiliation: "aTomic Laboratory"
+  - family-names: "Tomic"
+    given-names: "Adriana"
+    email: "adriana@atomic-lab.org"
+    affiliation: "aTomic Laboratory"
 version: 2.2.0
 license: MIT
 url: "https://genular.atomic-lab.org"
@@ -21,5 +27,11 @@ keywords:
   - car-t
   - drug-repurposing
 contact:
-  - email: "info@genular.com"
-    name: "Genular Platform Support"
+  - family-names: "Tomic"
+    given-names: "Ivan"
+    email: "ivan@atomic-lab.org"
+    affiliation: "aTomic Laboratory"
+  - family-names: "Tomic"
+    given-names: "Adriana"
+    email: "adriana@atomic-lab.org"
+    affiliation: "aTomic Laboratory"
