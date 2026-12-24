@@ -11,7 +11,7 @@ test_that("v2.3.0 workflow input validation guards empty and invalid parameters"
 
 test_that("live API tests for all six v2.3.0 workflows + Seurat harmonization bridge", {
   skip_if(!nzchar(Sys.getenv("GENULAR_API_KEY")), "GENULAR_API_KEY not set")
-  genular_auth(api_key = Sys.getenv("GENULAR_API_KEY"), persist = FALSE)
+  genular_auth(api_key = Sys.getenv("GENULAR_API_KEY"), persist_renviron = FALSE)
 
   # 1. Harmonize messy IDs
   h <- harmonize_gene_ids(

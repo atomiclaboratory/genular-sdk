@@ -32,18 +32,28 @@ jobs:
         working-directory: python
         run: |
           python -m pip install --upgrade pip
-          pip install -e ".[dev]" build
+          pip install -e ".[dev]" build twine
 
       - name: Lint with ruff
         working-directory: python
         run: ruff check src tests
 
-      - name: Run unit tests (offline)
+      - name: Run unit tests (offline, minimal dependencies)
         working-directory: python
         env:
           GENULAR_LIVE_TESTS: "0"
         run: pytest tests
 
-      - name: Verify sdist and wheel build
+      - name: Run optional graph integration test
         working-directory: python
-        run: python -m build
+        env:
+          GENULAR_LIVE_TESTS: "0"
+        run: |
+          pip install -e ".[dev,graph]"
+          pytest tests/test_sdk_and_singlecell.py -k test_contextual_network_to_networkx
+
+      - name: Verify sdist, wheel build, and PyPI metadata
+        working-directory: python
+        run: |
+          python -m build
+          twine check dist/*

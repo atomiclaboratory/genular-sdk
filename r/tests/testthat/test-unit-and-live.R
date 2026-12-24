@@ -36,6 +36,29 @@ test_that("API key masking, configuration, normalizers, cache, and igraph work o
     expect_equal(igraph::vcount(g), 2L)
     expect_equal(igraph::ecount(g), 1L)
   }
+
+  # Verify graceful failure when the API host is unreachable (CRAN Internet policy)
+  old_url <- genular_base_url()
+  old_timeout <- genular:::.genular_env$timeout
+  old_retries <- genular:::.genular_env$max_retries
+  old_cache_flag <- genular:::.genular_env$enable_cache
+  on.exit({
+    genular_auth(
+      base_url = old_url,
+      timeout = old_timeout,
+      max_retries = old_retries,
+      enable_cache = old_cache_flag,
+      persist_renviron = FALSE
+    )
+  }, add = TRUE)
+  genular_auth(
+    base_url = "http://127.0.0.1:1",
+    timeout = 2,
+    max_retries = 0L,
+    enable_cache = FALSE,
+    persist_renviron = FALSE
+  )
+  expect_error(genular_overview(use_cache = FALSE), class = "genular_connection_error")
 })
 
 test_that("live CSI API domains, Seurat, SingleCellExperiment, and ggplot2 bridges succeed", {

@@ -64,6 +64,10 @@ aTomic Laboratory tri-platform ecosystem (\verb{/api/v1/ecosystem/*}):
 \dontrun{
 get_ecosystem_status()
 verify_trimodal_genes(c("CD8A", "MS4A1", "ERBB2", "NKG7"))
-verify_trimodal_cell("CL0000625", cell_name = "CD8-positive, alpha-beta T cell", markers = c("CD8A", "CD3E"))
+verify_trimodal_cell(
+  "CL0000625",
+  cell_name = "CD8-positive, alpha-beta T cell",
+  markers = c("CD8A", "CD3E")
+)
 }
 }

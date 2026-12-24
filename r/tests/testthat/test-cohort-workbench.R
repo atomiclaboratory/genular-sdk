@@ -20,13 +20,13 @@ test_that("live Cohort CSI presets, quota, and encrypted workflows work end-to-e
   old_url <- genular_base_url()
   old_key <- genular_api_key()
   on.exit({
-    genular_auth(api_key = old_key, base_url = old_url, persist = FALSE)
+    genular_auth(api_key = old_key, base_url = old_url, persist_renviron = FALSE)
   }, add = TRUE)
 
   # 1. Guest access to free curated reference presets
   saved_env_key <- Sys.getenv("GENULAR_API_KEY", "")
   Sys.unsetenv("GENULAR_API_KEY")
-  genular_auth(api_key = "", base_url = base_url, persist = FALSE)
+  genular_auth(api_key = "", base_url = base_url, persist_renviron = FALSE)
   presets <- cohort_presets()
   expect_equal(nrow(presets), 3L)
   p1 <- get_cohort_preset("pbmc_immune_10x_audit")
@@ -39,7 +39,7 @@ test_that("live Cohort CSI presets, quota, and encrypted workflows work end-to-e
   skip_if(!nzchar(api_key), "Set GENULAR_API_KEY to run authenticated Cohort CSI workflow tests")
 
   # 2. Authenticated Marker Audit + Ontology Annotator + Donor CSI + Crypto-Shred
-  genular_auth(api_key = api_key, base_url = base_url, persist = FALSE)
+  genular_auth(api_key = api_key, base_url = base_url, persist_renviron = FALSE)
   q_auth <- cohort_quota()
   expect_true(isTRUE(q_auth$authenticated))
   expect_true(isTRUE(q_auth$can_submit_jobs))

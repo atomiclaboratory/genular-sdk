@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8" />
 <!--
-%\VignetteIndexEntry{Getting Started with genular v2.2.0 (CSI Single-Cell Atlas & Cell-Addressing SDK)}
+%\VignetteIndexEntry{Getting Started with genular (Cell Significance Index Atlas & Multi-Omic SDK)}
 %\VignetteEngine{knitr::knitr}
 %\VignetteEncoding{UTF-8}
 -->
-<title>Getting Started with genular v2.2.0 (CSI Single-Cell Atlas &amp; Cell-Addressing SDK)</title>
+<title>Getting Started with genular (Cell Significance Index Atlas &amp; Multi-Omic SDK)</title>
 <style>
 body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; max-width: 860px; margin: 2rem auto; padding: 0 1.25rem; line-height: 1.6; color: #1e293b; }
 h1, h2, h3 { color: #1e3a8a; }
@@ -17,12 +17,12 @@ pre { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; paddin
 </head>
 <body>
 
-<h1>Getting Started with <code>genular</code> v2.2.0</h1>
+<h1>Getting Started with <code>genular</code></h1>
 <p>
 The <code>genular</code> R package provides authenticated remote access to the
 Genular human single-cell atlas powered by the Cell Significance Index (CSI),
-Target Search, Disease-to-Health State Restoration, the Virtual Cell Designer
-vector search, and multi-omic clinical knowledgebases
+Target Search, Disease-to-Health State Restoration, Expression Explorer,
+Proteome x CSI Atlas, Cohort Analysis, and multi-omic clinical knowledgebases
 (<a href="https://genular.atomic-lab.org">https://genular.atomic-lab.org</a>).
 </p>
 
@@ -33,6 +33,7 @@ library(genular)
 
 normalize_cell_id("CL:0000907")
 normalize_disease_id("MONDO:0100096")
+normalize_tissue_id("UBERON:0002048")
 genular_mask_key("abcdef0123456789abcdef0123456789abcdef0123456789abcdef9999")
 end.rcode-->
 
@@ -49,7 +50,7 @@ genular_whoami()
 genular_release()
 end.rcode-->
 
-<h2>3. Core Single-Cell, Therapeutic Logic-Gate &amp; Multi-Omic Workflows</h2>
+<h2>3. Core Single-Cell, Target Safety &amp; Multi-Omic Workflows</h2>
 
 <!--begin.rcode workflows, eval=FALSE
 # 1. Calibrated Cell Significance Index (CSI) Scores & Multi-Omic Clinical Profiles
@@ -65,25 +66,34 @@ plot_csi_markers(tcm_markers)
 
 gmt_sets <- as_gmt(c("CL0000907", "CL0000236", "CL0000815"), top_n = 50)
 plasticity <- analyze_cell_plasticity(
-  "CL0000907",
+  "CL0000625",
   contexts = c("UBERON0000178|PATO0000461", "UBERON0000178|MONDO0100096"),
   top_n = 20
 )
 plot_plasticity_heatmap(plasticity)
 
-# 3. Target Search (CAR-T Logic Gates & Toxicity Audits)
+# 3. Target Search (CAR-T Logic Gates & Vital-Organ Safety Audits)
 gate <- design_therapeutic_gate(cell_id = "CL0000236", context = "UBERON0000178|PATO0000461")
 her2_audit <- audit_gene_safety("ERBB2")
 plot_organ_safety(her2_audit)
 lung_cells <- drilldown_organ_safety("ERBB2", organ_id = "lung_respiratory")
 
-# 4. Virtual Cell Designer, Pathway Enrichment & Contextual Interactome
+# 4. Multi-Omic Bottleneck Tools: ID Harmonization, Triage, Locus, HPO & Panel Translation
+harm <- harmonize_gene_ids(c("ENSG00000141736.16", "C10orf54", "CD20", "1-Mar", "MGI:95410"))
+triage <- triage_genes(c("ERBB2", "MS4A1", "CD8A", "TP53", "BTK"), ranking_mode = "therapeutic_target")
+locus <- locus_to_cells("chr17:39500000-40000000", protein_coding_only = TRUE)
+hpo <- phenotype_to_cells(c("HP:0002721", "HP:0001875"))
+panel <- translate_marker_panel(c("CD3", "CD16", "CD20", "CD66b", "PD-1", "HLA-DR"))
+trimodal <- verify_trimodal_genes(c("CD8A", "MS4A1", "ERBB2"))
+
+# 5. Virtual Cell Designer, Pathway Enrichment & Contextual Interactome
 preds <- predict_cell_identity(c("CD8A", "CD8B", "GZMB", "PRF1", "NKG7"))
-ora_tbl <- enrich_pathways_ora(list(Cytotoxic_CD8 = c("CD8A", "CD8B", "GZMB", "PRF1", "IFNG")))
+ora_tbl <- run_pathway_ora(list(Cytotoxic_CD8 = c("CD8A", "CD8B", "GZMB", "PRF1", "IFNG")))
 net <- get_contextual_network("CL0000907")
 g <- as_igraph(net)
 
-# 5. Native Seurat (v4/v5) & Bioconductor SingleCellExperiment Bridges
+# 6. Native Seurat (v4/v5) & Bioconductor SingleCellExperiment Bridges
+seurat_obj <- harmonize_seurat_genes(seurat_obj, drop_unmapped = TRUE)
 seurat_obj <- annotate_seurat_clusters(seurat_obj, top_n = 25)
 seurat_obj <- score_seurat_csi(seurat_obj, cell_ids = c("CL0000907", "CL0000236"))
 sce_obj <- annotate_sce_clusters(sce_obj, cluster_col = "label", top_n = 25)

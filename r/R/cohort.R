@@ -171,9 +171,14 @@ submit_cohort_job <- function(
     if (nrow(data) == 0L) {
       rlang::abort("`data` data.frame cannot be empty.", class = c("genular_validation_error", "genular_error"))
     }
-    con <- textConnection("csv_lines", "w", local = TRUE)
-    utils::write.csv(data, file = con, row.names = FALSE)
-    close(con)
+    con <- textConnection(NULL, "w")
+    csv_lines <- tryCatch(
+      {
+        utils::write.csv(data, file = con, row.names = FALSE)
+        textConnectionValue(con)
+      },
+      finally = close(con)
+    )
     body$input_format <- "csv"
     body$csv_text <- paste(csv_lines, collapse = "\n")
   } else if (is.list(data) && !is.null(names(data))) {

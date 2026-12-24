@@ -193,7 +193,21 @@
     )
   }
 
-  resp <- httr2::req_perform(req)
+  resp <- tryCatch(
+    httr2::req_perform(req),
+    error = function(e) {
+      rlang::abort(
+        sprintf(
+          "Unable to reach the Genular API at %s (%s). Verify network connectivity or retry later.",
+          url,
+          conditionMessage(e)
+        ),
+        class = c("genular_connection_error", "genular_error"),
+        endpoint = path,
+        parent = e
+      )
+    }
+  )
   .record_rate_headers(resp)
   if (httr2::resp_status(resp) >= 400L) {
     .abort_for_http_error(resp, path)
@@ -240,7 +254,21 @@
     multipart = multipart,
     headers = headers
   )
-  parsed <- httr2::resp_body_json(resp, simplifyVector = FALSE)
+  parsed <- tryCatch(
+    httr2::resp_body_json(resp, simplifyVector = FALSE),
+    error = function(e) {
+      rlang::abort(
+        sprintf(
+          "Genular API returned a non-JSON response for %s (%s).",
+          path,
+          conditionMessage(e)
+        ),
+        class = c("genular_server_error", "genular_error"),
+        endpoint = path,
+        parent = e
+      )
+    }
+  )
 
   # Observe active release tag for release-bound cache invalidation
   prov <- .extract_provenance(parsed)

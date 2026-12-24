@@ -40,7 +40,7 @@ Generates publication-ready \code{'ggplot2'} visualizations using colorblind-saf
 Okabe-Ito and Viridis palettes:
 \itemize{
 \item \code{plot_csi_markers()}: lollipop plot of top CSI markers or cell
-associations colored by confidence class (\code{A}–\code{D}).
+associations colored by confidence class (\code{A} to \code{D}).
 \item \code{plot_organ_safety()}: horizontal bar chart of whole-body vital-organ
 off-tumor CSI risk from \code{audit_gene_safety()} or
 \code{design_therapeutic_gate()}.

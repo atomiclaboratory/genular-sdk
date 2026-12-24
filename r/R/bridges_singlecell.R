@@ -509,6 +509,7 @@ annotate_seurat_clusters_csi <- function(
 }
 
 #' @rdname cohort_presets
+#' @param min_cells Minimum cells per donor-by-cluster biological unit (default `5L`).
 #' @export
 score_seurat_cohort_csi <- function(
     object,

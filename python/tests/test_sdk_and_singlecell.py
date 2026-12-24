@@ -107,7 +107,23 @@ def test_release_bound_sqlite_cache_ttl_and_invalidation(tmp_path: Path) -> None
     assert cache.get(k_v1) is None
 
 
+def test_contextual_network_result_structure() -> None:
+    res = ContextualNetworkResult(
+        nodes=[
+            {"id": "ENSG00000153563", "label": "CD8A", "scoreTarget": 87.3},
+            {"id": "ENSG00000172116", "label": "CD8B", "scoreTarget": 85.1},
+        ],
+        edges=[{"source": "ENSG00000153563", "target": "ENSG00000172116", "score": 999}],
+        provenance=ReleaseProvenance(release_id="csi2_gold_full_r1", version="CSI2.6.0"),
+    )
+    assert len(res.nodes) == 2
+    assert len(res.edges) == 1
+    assert res.nodes_df().shape[0] == 2
+    assert res.edges_df().shape[0] == 1
+
+
 def test_contextual_network_to_networkx() -> None:
+    pytest.importorskip("networkx")
     res = ContextualNetworkResult(
         nodes=[
             {"id": "ENSG00000153563", "label": "CD8A", "scoreTarget": 87.3},

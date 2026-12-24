@@ -1,3 +1,15 @@
+# genular 2.3.0
+
+* Added six integrated multi-omic workflow tools backed by live Genular endpoints:
+  * **Universal Gene & Protein ID Harmonizer** (`harmonize_gene_ids()`, `harmonize_seurat_genes()`): resolves mixed HGNC symbols, legacy aliases, Ensembl IDs (stripping `.version`), NCBI Entrez IDs, UniProt accessions, MGI mouse orthologs, and Excel date-mangled genes (`1-Mar`, `2-Sep`) while collapsing duplicate `Seurat` assay rows.
+  * **Multi-Omic Gene List Triage & Causal Cell-Type Convergence** (`triage_genes()`): combines CSI peak cell types, 12-organ healthy parenchymal safety, druggability, surfaceome localization, and degree-matched cell convergence enrichment.
+  * **Proteomics Table Annotation & Cell-of-Origin Enrichment** (`infer_proteome_cell_origin()`, `annotate_proteomics_table()`): parses DIA-NN / MaxQuant / FragPipe UniProt protein groups and infers tissue/cell-of-origin and secretome topology.
+  * **Genomic Locus & Clinical HPO Phenotype-to-Cell Mapping** (`locus_to_cells()`, `phenotype_to_cells()`): maps GRCh38 intervals and Human Phenotype Ontology (`HP:*`) terms to convergent human cell states.
+  * **CITE-seq / Flow Panel Translator & Mouse Ortholog Check** (`translate_marker_panel()`): translates surface-antigen aliases (`CD20`, `CD66b`, `PD-1`, `HLA-DR`) to canonical HGNC genes, antibody availability, and mouse ortholog presence.
+  * **Tri-Modal Cross-Platform Ecosystem Verification** (`get_ecosystem_status()`, `verify_trimodal_gene()`, `verify_trimodal_genes()`, `verify_trimodal_cell()`): cross-validates genes and cell types across Genular CSI, Esther foundation/spatial holdouts, and Leonore flow/spectral PBMC cytometry cohorts.
+* Hardened HTTP transport (`httr2`) for CRAN Internet-access compliance: network outages, timeouts, and non-JSON gateway responses now fail gracefully with structured `genular_connection_error` / `genular_server_error` conditions, and all remote tests and vignette chunks remain strictly offline during `R CMD check`.
+* Resolved all CRAN portability checks (pure ASCII R source with `\u0394` Unicode escapes, clean `textConnectionValue()` handling in `submit_cohort_job()`, wrapped Rd usage/examples, and updated vignette).
+
 # genular 2.2.0
 
 * Added full programmatic support for **Therapeutics, Drug Safety & State Restoration** (`get_modulation_status()`, `get_modulation_benchmark()`, `list_drugs()`, `get_drug_profile()`, `simulate_drug_dose()`, `get_gene_modality()`, `list_restoration_ecosystems()`, `compute_state_restoration()`, `get_restoration_drugs()`).

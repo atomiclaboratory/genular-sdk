@@ -10,7 +10,7 @@
 #' Generates publication-ready `'ggplot2'` visualizations using colorblind-safe
 #' Okabe-Ito and Viridis palettes:
 #' * `plot_csi_markers()`: lollipop plot of top CSI markers or cell
-#'   associations colored by confidence class (`A`–`D`).
+#'   associations colored by confidence class (`A` to `D`).
 #' * `plot_organ_safety()`: horizontal bar chart of whole-body vital-organ
 #'   off-tumor CSI risk from `audit_gene_safety()` or
 #'   `design_therapeutic_gate()`.
@@ -232,8 +232,8 @@ plot_cohort_csi_shift <- function(data, cluster = NULL, title = NULL) {
 
   pal <- c(
     "Conserved Core Identity" = "#009E73",
-    "Cohort-Induced Program (+ΔCSI)" = "#0072B2",
-    "Loss of Canonical Identity (-ΔCSI)" = "#E69F00",
+    "Cohort-Induced Program (+\u0394CSI)" = "#0072B2",
+    "Loss of Canonical Identity (-\u0394CSI)" = "#E69F00",
     "Suspected Cohort / Ambient Artifact" = "#D55E00",
     "Concordant / Low Shift" = "#999999"
   )
