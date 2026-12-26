@@ -4,7 +4,7 @@ Eleven self-contained, end-to-end workflows in both **Python** and **R** built a
 
 ## Prerequisites
 
-Register for a free academic API key (instant activation for verified academic emails and ORCID) at <https://genular.atomic-lab.org/register>, then export it:
+Register for a free academic API key (instant activation for verified academic emails and ORCID) at <https://genular.atomic-lab.org/register?src=github-sdk>, then export it:
 
 ```bash
 export GENULAR_API_KEY="your_api_key_here"

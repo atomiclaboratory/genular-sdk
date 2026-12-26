@@ -1,6 +1,15 @@
 .genular_user_agent <- function() {
-  ver <- tryCatch(as.character(utils::packageVersion("genular")), error = function(e) "2.0.0")
-  sprintf("genular-r/%s (+https://genular.atomic-lab.org)", ver)
+  ver <- tryCatch(as.character(utils::packageVersion("genular")), error = function(e) "2.3.0")
+  r_minor <- sub("\\..*$", "", as.character(R.version$minor))
+  r_ver <- paste0(R.version$major, ".", r_minor)
+  os_name <- tryCatch(
+    {
+      sn <- unname(Sys.info()[["sysname"]])
+      if (is.character(sn) && length(sn) == 1L && nzchar(trimws(sn))) trimws(sn) else "Unknown"
+    },
+    error = function(e) "Unknown"
+  )
+  sprintf("genular-r/%s (R/%s; %s; +https://genular.atomic-lab.org)", ver, r_ver, os_name)
 }
 
 .cacheable_post_prefixes <- c(
@@ -97,7 +106,12 @@
     reason <- parsed$reason %||% NULL
     reason_tag <- if (!is.null(reason) && nzchar(as.character(reason)[1])) sprintf(" [reason=%s]", as.character(reason)[1]) else ""
     rlang::abort(
-      sprintf("[%d]%s %s (Configure your key with `genular_auth(api_key = ...)` or `GENULAR_API_KEY`).", status, reason_tag, msg),
+      sprintf(
+        "[%d]%s %s (Configure your key with `genular_auth(api_key = ...)`, set `GENULAR_API_KEY`, or register at https://genular.atomic-lab.org/register?src=r-sdk).",
+        status,
+        reason_tag,
+        msg
+      ),
       class = c("genular_auth_error", "genular_error"),
       status_code = status,
       endpoint = path,

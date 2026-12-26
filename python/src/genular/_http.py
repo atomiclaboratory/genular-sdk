@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import platform
 import random
+import sys
 import time
 from typing import Any
 
@@ -23,7 +25,16 @@ from .exceptions import (
 )
 from .version import __version__
 
-USER_AGENT = f"genular-python/{__version__} (+https://genular.atomic-lab.org)"
+
+def build_user_agent(interface: str = "sdk") -> str:
+    """Build a standard, pure-ASCII, non-PII HTTP User-Agent identifying SDK runtime."""
+    iface = "cli" if str(interface).strip().lower() == "cli" else "sdk"
+    py_ver = f"{sys.version_info.major}.{sys.version_info.minor}"
+    os_name = (platform.system() or "Unknown").strip() or "Unknown"
+    return f"genular-python/{__version__} (Python/{py_ver}; {os_name}; {iface}; +https://genular.atomic-lab.org)"
+
+
+USER_AGENT = build_user_agent("sdk")
 
 # Read-only POST endpoints safe to cache locally against active release_tag
 CACHEABLE_POST_PREFIXES = (
@@ -95,7 +106,8 @@ def _raise_for_status(resp: httpx.Response, path: str) -> None:
         reason = payload.get("reason")
         reason_tag = f" [reason={reason}]" if reason else ""
         raise GenularAuthError(
-            f"[{code}]{reason_tag} {msg} (Set GENULAR_API_KEY or call genular.configure(api_key=...))",
+            f"[{code}]{reason_tag} {msg} (Set GENULAR_API_KEY, call genular.configure(api_key=...), "
+            "or register at https://genular.atomic-lab.org/register?src=python-sdk)",
             status_code=code,
             endpoint=path,
             payload=payload,
@@ -125,8 +137,9 @@ def _raise_for_status(resp: httpx.Response, path: str) -> None:
 class SyncTransport:
     """Synchronous HTTP transport with rate-limit telemetry, retries, and release-bound disk cache."""
 
-    def __init__(self, config: GenularConfig) -> None:
+    def __init__(self, config: GenularConfig, *, client_interface: str = "sdk") -> None:
         self.config = config
+        self.user_agent = build_user_agent(client_interface)
         self.cache = ReleaseBoundCache()
         self._release_tag: str | None = None
         self.last_rate_limit: dict[str, int] = {}
@@ -142,7 +155,7 @@ class SyncTransport:
 
     def _headers(self, extra: dict[str, str] | None = None) -> dict[str, str]:
         hdrs = {
-            "User-Agent": USER_AGENT,
+            "User-Agent": self.user_agent,
             "Accept": "application/json",
         }
         if self.config.api_key:
@@ -347,8 +360,15 @@ class SyncTransport:
 class AsyncTransport:
     """Asynchronous HTTP transport (`httpx.AsyncClient`) for parallel batch pipelines."""
 
-    def __init__(self, config: GenularConfig, *, max_concurrency: int = 8) -> None:
+    def __init__(
+        self,
+        config: GenularConfig,
+        *,
+        max_concurrency: int = 8,
+        client_interface: str = "sdk",
+    ) -> None:
         self.config = config
+        self.user_agent = build_user_agent(client_interface)
         self._sem = asyncio.Semaphore(max(1, max_concurrency))
         self._client = httpx.AsyncClient(
             base_url=config.base_url,
@@ -361,7 +381,7 @@ class AsyncTransport:
         await self._client.aclose()
 
     def _headers(self, extra: dict[str, str] | None = None) -> dict[str, str]:
-        hdrs = {"User-Agent": USER_AGENT, "Accept": "application/json"}
+        hdrs = {"User-Agent": self.user_agent, "Accept": "application/json"}
         if self.config.api_key:
             hdrs["X-API-Key"] = self.config.api_key
         if extra:

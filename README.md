@@ -4,7 +4,7 @@ Official **Python** and **R** client packages for the **[Genular Human Single-Ce
 
 - **Web Platform:** <https://genular.atomic-lab.org>
 - **Interactive API Docs:** <https://genular.atomic-lab.org/api-docs/>
-- **Free Academic API Keys:** <https://genular.atomic-lab.org/register> (instant Free Tier 1 activation for verified academic emails and ORCID)
+- **Free Academic API Keys:** <https://genular.atomic-lab.org/register?src=github-sdk> (instant Free Tier 1 activation for verified academic emails and ORCID)
 - **Authors:** Ivan Tomic (`ivan@atomic-lab.org`), Adriana Tomic (`adriana@atomic-lab.org`), **aTomic Laboratory** (<https://atomic-lab.org>)
 
 ---
@@ -91,7 +91,7 @@ remotes::install_local("r")
 
 ## Authentication (`GENULAR_API_KEY`)
 
-Create a free academic account (or sign in with ORCID) at <https://genular.atomic-lab.org/register> to receive a personal REST API key.
+Create a free academic account (or sign in with ORCID) at <https://genular.atomic-lab.org/register?src=github-sdk> to receive a personal REST API key.
 
 **Python:**
 ```bash

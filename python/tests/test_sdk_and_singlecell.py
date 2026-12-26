@@ -139,6 +139,15 @@ def test_contextual_network_to_networkx() -> None:
 
 
 def test_cli_version_and_help() -> None:
+    from genular._http import build_user_agent
+
+    ua_sdk = build_user_agent("sdk")
+    ua_cli = build_user_agent("cli")
+    assert ua_sdk.startswith(f"genular-python/{gn.__version__} (Python/")
+    assert "; sdk; +https://genular.atomic-lab.org)" in ua_sdk
+    assert "; cli; +https://genular.atomic-lab.org)" in ua_cli
+    assert ua_sdk.isascii() and ua_cli.isascii()
+
     runner = CliRunner()
     r_ver = runner.invoke(cli_app, ["--version"])
     assert r_ver.exit_code == 0

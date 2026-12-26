@@ -21,7 +21,7 @@ remotes::install_github("atomiclaboratory/genular-sdk", subdir = "r", ref = "mas
 
 ## Authentication (`GENULAR_API_KEY`)
 
-Register at <https://genular.atomic-lab.org/register> to obtain a personal API key, then set `GENULAR_API_KEY` in `~/.Renviron` or authenticate in R:
+Register at <https://genular.atomic-lab.org/register?src=r-sdk> to obtain a personal API key, then set `GENULAR_API_KEY` in `~/.Renviron` or authenticate in R:
 
 ```r
 library(genular)

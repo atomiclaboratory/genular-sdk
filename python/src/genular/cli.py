@@ -30,7 +30,7 @@ console = Console()
 
 
 def _make_client(api_key: str | None = None, base_url: str | None = None) -> GenularClient:
-    return GenularClient(api_key=api_key, base_url=base_url)
+    return GenularClient(api_key=api_key, base_url=base_url, client_interface="cli")
 
 
 def _render_df(df: pd.DataFrame, *, title: str, max_rows: int = 25) -> None:
@@ -86,7 +86,14 @@ def _version_callback(
 
 @auth_app.command("login")
 def auth_login(
-    api_key: str = typer.Option(..., "--api-key", "-k", prompt=True, hide_input=True, help="Your Genular API key"),
+    api_key: str = typer.Option(
+        ...,
+        "--api-key",
+        "-k",
+        prompt=True,
+        hide_input=True,
+        help="Your Genular API key (register free at https://genular.atomic-lab.org/register?src=python-cli)",
+    ),
     base_url: str | None = typer.Option(None, "--base-url", help="Optional custom Genular API base URL"),
 ) -> None:
     """Validate and save your Genular API key locally (`~/.config/genular/credentials.json`, `0600`)."""
@@ -115,7 +122,7 @@ def auth_login(
 def auth_status(
     base_url: str | None = typer.Option(None, "--base-url", help="Optional API base URL"),
 ) -> None:
-    """Inspect active API key status, tier rate limits, and Cell-Addressing quota."""
+    """Inspect active API key status, tier rate limits, and Target Search quota."""
     with _make_client(base_url=base_url) as client:
         key_mask = mask_api_key(client.config.api_key)
         status = client.whoami()

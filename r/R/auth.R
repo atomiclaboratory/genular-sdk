@@ -23,7 +23,7 @@ genular_mask_key <- function(api_key = NULL) {
 #'
 #' Configures the API key (`GENULAR_API_KEY`), base URL (`GENULAR_BASE_URL`),
 #' timeout, retry budget, and release-bound local disk cache for the active R
-#' session. Register at <https://genular.atomic-lab.org/register> to obtain a
+#' session. Register at <https://genular.atomic-lab.org/register?src=r-sdk> to obtain a
 #' personal API key.
 #'
 #' @param api_key Optional character string containing your Genular API key. If

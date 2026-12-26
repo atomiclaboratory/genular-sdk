@@ -53,6 +53,7 @@ class GenularClient:
         cache_ttl_seconds: int | None = None,
         auto_pace_rate_limit: bool | None = None,
         verify_ssl: bool | None = None,
+        client_interface: str = "sdk",
     ) -> None:
         self.config = GenularConfig.resolve(
             api_key=api_key,
@@ -64,7 +65,7 @@ class GenularClient:
             auto_pace_rate_limit=auto_pace_rate_limit,
             verify_ssl=verify_ssl,
         )
-        self._transport = SyncTransport(self.config)
+        self._transport = SyncTransport(self.config, client_interface=client_interface)
 
         # Domain namespaces
         self.system = SystemEndpoint(self._transport)
@@ -125,6 +126,7 @@ class AsyncGenularClient:
         max_retries: int | None = None,
         max_concurrency: int = 8,
         verify_ssl: bool | None = None,
+        client_interface: str = "sdk",
     ) -> None:
         self.config = GenularConfig.resolve(
             api_key=api_key,
@@ -133,7 +135,9 @@ class AsyncGenularClient:
             max_retries=max_retries,
             verify_ssl=verify_ssl,
         )
-        self._transport = AsyncTransport(self.config, max_concurrency=max_concurrency)
+        self._transport = AsyncTransport(
+            self.config, max_concurrency=max_concurrency, client_interface=client_interface
+        )
 
     async def __aenter__(self) -> AsyncGenularClient:
         return self

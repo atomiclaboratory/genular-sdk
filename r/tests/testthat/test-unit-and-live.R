@@ -10,6 +10,10 @@ test_that("API key masking, configuration, normalizers, cache, and igraph work o
   expect_identical(normalize_cell_id(" cl0000236 "), "CL0000236")
   expect_identical(normalize_disease_id("MONDO:0100096"), "MONDO0100096")
 
+  ua <- genular:::.genular_user_agent()
+  expect_true(grepl("^genular-r/[0-9]+\\.[0-9]+\\.[0-9]+ \\(R/[0-9]+\\.[0-9]+; ", ua))
+  expect_true(grepl("\\+https://genular\\.atomic-lab\\.org\\)$", ua))
+
   old_cache_dir <- Sys.getenv("GENULAR_CACHE_DIR", unset = NA_character_)
   tmp_cache <- tempfile("gn_cache_")
   Sys.setenv(GENULAR_CACHE_DIR = tmp_cache)

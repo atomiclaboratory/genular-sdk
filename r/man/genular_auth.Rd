@@ -41,7 +41,7 @@ Invisibly returns a named list summarizing active configuration
 \description{
 Configures the API key (\code{GENULAR_API_KEY}), base URL (\code{GENULAR_BASE_URL}),
 timeout, retry budget, and release-bound local disk cache for the active R
-session. Register at \url{https://genular.atomic-lab.org/register} to obtain a
+session. Register at \url{https://genular.atomic-lab.org/register?src=r-sdk} to obtain a
 personal API key.
 }
 \examples{

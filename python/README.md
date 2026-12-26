@@ -23,7 +23,7 @@ pip install "genular[sc,graph] @ git+https://github.com/atomiclaboratory/genular
 
 ## Authentication (`GENULAR_API_KEY`)
 
-Register at <https://genular.atomic-lab.org/register> to obtain a personal API key. Authenticated requests unlock full State Restoration analyses, dose-response and 2-drug safety simulations, cross-organ and pan-disease discovery profiles, tissue/disease/pathway comparators, Expression Explorer paired comparisons, and Cohort Analysis jobs.
+Register at <https://genular.atomic-lab.org/register?src=python-sdk> to obtain a personal API key. Authenticated requests unlock full State Restoration analyses, dose-response and 2-drug safety simulations, cross-organ and pan-disease discovery profiles, tissue/disease/pathway comparators, Expression Explorer paired comparisons, and Cohort Analysis jobs.
 
 ```bash
 export GENULAR_API_KEY="your_api_key_here"
