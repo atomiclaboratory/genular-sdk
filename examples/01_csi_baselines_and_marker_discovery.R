@@ -13,11 +13,23 @@ library(genular)
 out_dir <- "output"
 dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
 
-# 1. Inspect active atlas release provenance
+# 1. Inspect active atlas release provenance and account tier quota
 rel <- genular_release()
 cat(sprintf("Active Genular release: %s (%s)\n", rel$release_id, rel$version))
+me <- genular_whoami()
+cat(sprintf(
+  "Account tier: %s (%s req / %ss, page limit: %s)\n",
+  me$tier, me$rate_limit, me$rate_limit_period, me$page_limit
+))
 
-# 2. Compare CSI baselines (primary vs. sibling vs. lineage) on canonical immune markers
+# 2. Fetch calibrated CSI cell-type associations for CD8A and export CSV locally
+cd8a_assoc <- get_gene_associations("CD8A", context = "overall", baseline = "primary")
+csv_path <- file.path(out_dir, "CD8A_csi_associations.csv")
+scalar_cols <- vapply(cd8a_assoc, function(col) !is.list(col), logical(1))
+utils::write.csv(cd8a_assoc[, scalar_cols, drop = FALSE], file = csv_path, row.names = FALSE)
+cat(sprintf("Fetched %d CD8A CSI cell-type associations -> %s\n", nrow(cd8a_assoc), csv_path))
+
+# 3. Compare CSI baselines (primary vs. sibling vs. lineage) on canonical immune markers
 for (gene in c("CD8A", "FOXP3", "MS4A1")) {
   cat(sprintf("\n=== %s: CSI Cell Associations by Baseline ===\n", gene))
   for (bl in c("primary", "sibling", "lineage")) {

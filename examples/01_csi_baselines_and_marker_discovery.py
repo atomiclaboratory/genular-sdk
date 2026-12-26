@@ -22,11 +22,22 @@ def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
 
     with gn.GenularClient() as client:
-        # 1. Inspect active atlas release provenance
+        # 1. Inspect active atlas release provenance and account tier quota
         rel = client.release_info()
         print(f"Active Genular release: {rel.release_id} ({rel.version})")
+        me = client.whoami()
+        print(
+            f"Account tier: {me.tier} ({me.rate_limit} req / {me.rate_limit_period}s, "
+            f"page limit: {me.page_limit})"
+        )
 
-        # 2. Compare CSI baselines (primary vs. sibling vs. lineage) on canonical immune markers
+        # 2. Fetch calibrated CSI cell-type associations for CD8A and export CSV locally
+        cd8a_assoc = client.genes.associations("CD8A", context="overall", baseline="primary")
+        csv_path = OUT_DIR / "CD8A_csi_associations.csv"
+        cd8a_assoc.to_csv(csv_path, index=False)
+        print(f"Fetched {len(cd8a_assoc)} CD8A CSI cell-type associations -> {csv_path}")
+
+        # 3. Compare CSI baselines (primary vs. sibling vs. lineage) on canonical immune markers
         for gene in ("CD8A", "FOXP3", "MS4A1"):
             print(f"\n=== {gene}: CSI Cell Associations by Baseline ===")
             for baseline in ("primary", "sibling", "lineage"):
