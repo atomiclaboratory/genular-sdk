@@ -92,6 +92,10 @@ test_that("live CSI API domains, Seurat, SingleCellExperiment, and ggplot2 bridg
 
   bdir <- download_gene_bundle("CD8A", dest = tempfile("bundle_"), extract = TRUE)
   expect_true(file.exists(file.path(bdir, "manifest.json")))
+  expect_true(file.exists(file.path(bdir, "gene_metadata.json")))
+  expect_true(file.exists(file.path(bdir, "reproduce_analysis.R")))
+  expect_true(file.exists(file.path(bdir, "reproduce_analysis.py")))
+  expect_false(file.exists(file.path(bdir, "csi2_associations.csv")))
 
   # Cells, GMT, Plasticity, Target Search, Diseases, Pathways, Interactome
   mk <- get_cell_markers("CL0000907", limit = 10L)

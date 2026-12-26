@@ -192,7 +192,10 @@ def test_live_all_domains_and_cli(tmp_path: Path) -> None:
 
         bdir = client.genes.download_bundle("CD8A", tmp_path, extract=True)
         assert (bdir / "manifest.json").is_file()
-        assert (bdir / "csi2_associations.csv").is_file()
+        assert (bdir / "gene_metadata.json").is_file()
+        assert (bdir / "reproduce_analysis.R").is_file()
+        assert (bdir / "reproduce_analysis.py").is_file()
+        assert not (bdir / "csi2_associations.csv").exists()
 
         # Cells + GMT + Plasticity
         mk = client.cells.markers("CL0000907", limit=10)
