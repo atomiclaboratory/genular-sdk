@@ -229,28 +229,36 @@ class _FakeClient:
             return "CL0000625"
 
         def markers(self, cell_ids: Any, **kwargs: Any) -> pd.DataFrame:
-            return _attach_prov(
-                pd.DataFrame(
-                    [
-                        {
-                            "symbol": "CD8A",
-                            "ncbi_gene_id": 925,
-                            "score": 87.3,
-                            "calibratedProbability": 0.99,
-                            "confidenceClass": "A",
-                            "direction": "positive",
-                        },
-                        {
-                            "symbol": "CD8B",
-                            "ncbi_gene_id": 926,
-                            "score": 85.0,
-                            "calibratedProbability": 0.98,
-                            "confidenceClass": "A",
-                            "direction": "positive",
-                        },
-                    ]
+            rows = [
+                {
+                    "symbol": "CD8A",
+                    "ncbi_gene_id": 925,
+                    "score": 87.3,
+                    "calibratedProbability": 0.99,
+                    "confidenceClass": "A",
+                    "direction": "positive",
+                },
+                {
+                    "symbol": "CD8B",
+                    "ncbi_gene_id": 926,
+                    "score": 85.0,
+                    "calibratedProbability": 0.98,
+                    "confidenceClass": "A",
+                    "direction": "positive",
+                },
+            ]
+            if kwargs.get("direction") in {"bottom", "both"}:
+                rows.append(
+                    {
+                        "symbol": "MS4A1",
+                        "ncbi_gene_id": 931,
+                        "score": 4.2,
+                        "calibratedProbability": 0.95,
+                        "confidenceClass": "B",
+                        "direction": "depleted",
+                    }
                 )
-            )
+            return _attach_prov(pd.DataFrame(rows))
 
         def anchors(self, cell_ids: Any, **kwargs: Any) -> pd.DataFrame:
             return _attach_prov(pd.DataFrame([{"symbol": "CD8A", "ncbi_gene_id": 925, "score": 87.3}]))
@@ -293,6 +301,9 @@ class _FakeClient:
                         "gate_expression": f"{gene.upper()} AND CD83",
                     },
                     "rescue_icar": {},
+                    "surface_alternatives": [
+                        {"symbol": "CTLA4", "ncbi_gene_id": 1493, "csi_score": 88.9, "leonore_cd": "CD152"}
+                    ],
                     "top_healthy_liabilities": [
                         {
                             "cell_id": "CL0000236",
@@ -340,7 +351,12 @@ class _FakeClient:
             return {
                 "resolved": {"processed_query": {"mode": "panel"}},
                 "verdict": {"summary_sentence": "Compiled 8-marker FACS panel."},
-                "csi_clean": {"panel": [{"symbol": "CD3E"}, {"symbol": "CD8A"}]},
+                "csi_clean": {
+                    "panel_markers": [
+                        {"symbol": "IL2RA", "ncbi_gene_id": 3559, "csi_score": 77.4},
+                        {"symbol": "CTLA4", "ncbi_gene_id": 1493, "csi_score": 75.1},
+                    ]
+                },
                 "release_provenance": {"release_id": "csi2_test_r1"},
             }
 
@@ -574,15 +590,18 @@ def test_all_11_tools_authenticated_and_clickable_citations(monkeypatch: pytest.
     assert any("/details-cell/CL0000910" in c["url"] for c in r2["citations"])
     assert r2["data"]["available_contexts"]
 
-    r3 = server.get_cell_markers("CD8-positive, alpha-beta T cell")
+    r3 = server.get_cell_markers("CD8-positive, alpha-beta T cell", direction="both", limit=1)
     assert r3["status"] == "ok"
     assert any(c["url"] == "https://genular.atomic-lab.org/details-cell/CL0000625" for c in r3["citations"])
     assert any(c["url"] == "https://genular.atomic-lab.org/details-gene/925" for c in r3["citations"])
+    assert {m["direction"] for m in r3["data"]["markers"]} == {"positive", "depleted"}
 
     r4 = server.check_organ_safety("MS4A1", drilldown_organ="hematopoietic_blood_bm")
     assert r4["status"] == "ok"
     assert any("/details-gene/931" in c["url"] for c in r4["citations"])
     assert any("/details-gene/9308" in c["url"] for c in r4["citations"])
+    assert any("/details-gene/1493" in c["url"] for c in r4["citations"])
+    assert len(r4["data"]["surface_alternatives"]) == 1
     assert all("%7B" not in c["url"] for c in r4["citations"])
     assert any("/details-tissue/UBERON0000178" in c["url"] for c in r4["citations"])
     assert r4["data"]["organ_drilldown"]["organ_id"] == "hematopoietic_blood_bm"
@@ -597,6 +616,8 @@ def test_all_11_tools_authenticated_and_clickable_citations(monkeypatch: pytest.
     r5_panel = server.design_surface_logic_gate(cell="CL0000907", mode="panel")
     assert r5_panel["status"] == "ok"
     assert r5_panel["data"]["mode"] == "panel"
+    assert len(r5_panel["data"]["panel_markers"]) == 2
+    assert any("/details-gene/3559" in c["url"] for c in r5_panel["citations"])
 
     r6 = server.audit_marker_list(["CD8A", "CD20", "MALAT1"])
     assert r6["status"] == "ok"

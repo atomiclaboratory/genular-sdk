@@ -353,7 +353,11 @@ def search_gene_csi(
         top_desc = (
             f"Top cell state: {rows[0].get('cell_name')} (CSI={rows[0].get('score')}, Class {rows[0].get('confidenceClass')})"
             if rows
-            else "No eligible CSI cell-state associations found in this context."
+            else (
+                "No calibrated CSI cell-state associations in the active release "
+                "(loci without a mapped Ensembl single-cell gene model or below scoring thresholds are not quantified; "
+                "see the Gene Page for genomic coordinates and neighboring genes)."
+            )
         )
         data: dict[str, Any] = {
             "gene": {
@@ -433,7 +437,14 @@ def get_cell_markers(
             "direction",
             "ensembl_id",
         ]
-        markers = df_to_records(df, columns=marker_cols, limit=lim)
+        if dir_clean == "both" and not df.empty and "direction" in df.columns:
+            pos_df = df[df["direction"] == "positive"]
+            dep_df = df[df["direction"] == "depleted"]
+            markers = df_to_records(pos_df, columns=marker_cols, limit=lim) + df_to_records(
+                dep_df, columns=marker_cols, limit=lim
+            )
+        else:
+            markers = df_to_records(df, columns=marker_cols, limit=lim)
 
         anchors: list[dict[str, Any]] = []
         if include_anchors:
@@ -615,6 +626,23 @@ def check_organ_safety(
                 )
             )
 
+        surface_alts_raw = csi_clean.get("surface_alternatives") or verdict.get("surface_alternatives") or []
+        surface_alternatives = [
+            _trim_gene_node(sa, base_url=base)
+            for sa in surface_alts_raw[:6]
+            if isinstance(sa, dict)
+        ]
+        for sa in surface_alternatives[:4]:
+            sa_sym, sa_id = _extract_gene_ref(sa)
+            if sa_sym or sa_id:
+                citations.append(
+                    make_citation(
+                        f"{sa_sym or sa_id} (Surface Proxy)",
+                        gene_url(sa_id or sa_sym, base_url=base),
+                        "gene",
+                    )
+                )
+
         for row in healthy_liabilities[:6]:
             cid = str(row.get("cell_id") or "").strip()
             if cid:
@@ -660,6 +688,7 @@ def check_organ_safety(
             "organ_safety_map": organ_summary,
             "rescue_gate": _trim_gate_candidate(rescue_gate, base_url=base),
             "rescue_icar": _trim_gate_candidate(rescue_icar, base_url=base),
+            "surface_alternatives": surface_alternatives,
             "top_healthy_liabilities": healthy_liabilities,
             "top_disease_indications": disease_indications,
             "hidden_low_csi_liabilities": sanitize_value((raw.get("hidden_low_csi_liabilities") or [])[:5]),
@@ -765,7 +794,14 @@ def design_surface_logic_gate(
                 for gk in ("gene", "gene_a", "gene_b", "gene_c", "partner_gene"):
                     _remember_gene(candidate_block.get(gk))
 
-        panel_markers = csi_clean.get("panel") or csi_clean.get("markers") or raw.get("panel") or []
+        panel_markers = (
+            csi_clean.get("panel_markers")
+            or csi_clean.get("panel")
+            or csi_clean.get("markers")
+            or raw.get("panel_markers")
+            or raw.get("panel")
+            or []
+        )
         if isinstance(panel_markers, list):
             for pm in panel_markers[:10]:
                 _remember_gene(pm)
@@ -1605,8 +1641,17 @@ def search_pathway_csi(
             )
 
         if query and query.strip():
-            df = client.pathways.list(search=query.strip(), source=source, limit=lim, as_dataframe=True)
+            q_clean = query.strip()
+            df = client.pathways.list(search=q_clean, source=source, limit=lim, as_dataframe=True)
             assert isinstance(df, pd.DataFrame)
+            effective_source = source
+            source_fallback: str | None = None
+            if df.empty and str(source or "all").strip().lower() != "all":
+                df_all = client.pathways.list(search=q_clean, source="all", limit=lim, as_dataframe=True)
+                if isinstance(df_all, pd.DataFrame) and not df_all.empty:
+                    df = df_all
+                    effective_source = "all"
+                    source_fallback = f"No matches in source='{source}'; showing matches across all pathway sources."
             prov = extract_release_provenance(df)
             rows = df_to_records(df, limit=lim)
             citations = []
@@ -1619,10 +1664,22 @@ def search_pathway_csi(
                         citations.append(make_citation(f"{pname} ({pid})" if pname != pid else pid, r["pathway_url"], "pathway"))
             if not citations:
                 citations.append(make_citation("Genular Pathways", f"{base}/explore-pathways", "page"))
+            res_data: dict[str, Any] = {
+                "mode": "search",
+                "query": q_clean,
+                "source": effective_source,
+                "pathways": rows,
+            }
+            if source_fallback:
+                res_data["note"] = source_fallback
             return build_response_envelope(
                 tool="search_pathway_csi",
-                summary=f"Found {len(rows)} pathways matching '{query.strip()}'. Pass a `pathway_id` to inspect CSI cell enrichment.",
-                data={"mode": "search", "query": query.strip(), "pathways": rows},
+                summary=(
+                    f"Found {len(rows)} pathways matching '{q_clean}'."
+                    + (f" {source_fallback}" if source_fallback else "")
+                    + " Pass a `pathway_id` to inspect CSI cell enrichment."
+                ),
+                data=res_data,
                 citations=citations,
                 release_provenance=prov,
             )

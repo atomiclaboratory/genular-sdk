@@ -53,16 +53,35 @@ class GenesEndpoint:
         )
         results = resp.get("results") or []
         if not results and q_field == "symbol":
-            # Fallback to HGNC alias search
-            resp = self.search(
-                query_fields=["nomenclature.hgnc.aliases"],
-                query_values=[raw.upper()],
-                fields_filter=["identity.ncbiGeneId", "identity.symbol", "identity.name", "identifiers.ensembl.genes"],
-                exclude_fields=["expression", "variants", "publications", "proteins"],
-                limit=5,
-                as_dataframe=False,
-            )
-            results = resp.get("results") or []
+            # Fallback to Genular lexicon alias resolver (handles HER2, CD20, PD-1, obsolete HGNC symbols)
+            try:
+                val_resp = self._t.request_json(
+                    "POST",
+                    "/api/v1/cell-forge/validate-genes",
+                    json_body={"genes": [raw], "taxId": 9606},
+                )
+                valid_list = val_resp.get("valid") if isinstance(val_resp, dict) else None
+                if isinstance(valid_list, list) and valid_list and isinstance(valid_list[0], dict):
+                    hit = valid_list[0]
+                    hit_nid = int(hit.get("ncbi_gene_id") or 0)
+                    hit_sym = str(hit.get("symbol") or "").strip().upper()
+                    if hit_nid > 0 or hit_sym:
+                        resp = self.search(
+                            query_fields=["identity.ncbiGeneId" if hit_nid > 0 else "symbol"],
+                            query_values=[str(hit_nid if hit_nid > 0 else hit_sym)],
+                            fields_filter=[
+                                "identity.ncbiGeneId",
+                                "identity.symbol",
+                                "identity.name",
+                                "identifiers.ensembl.genes",
+                            ],
+                            exclude_fields=["expression", "variants", "publications", "proteins"],
+                            limit=5,
+                            as_dataframe=False,
+                        )
+                        results = resp.get("results") or []
+            except Exception:
+                results = []
 
         if not results:
             raise GenularNotFoundError(f"Gene '{identifier}' could not be resolved in Genular.")
