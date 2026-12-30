@@ -288,7 +288,10 @@ class _FakeClient:
                     "organ_safety_map": {
                         "brain_cns": {"label": "Brain & CNS", "risk_level": "safe", "safety_pct": 100.0}
                     },
-                    "rescue_gate": {"partner_gene": "CD83", "gate_expression": f"{gene.upper()} AND CD83"},
+                    "rescue_gate": {
+                        "partner_gene": {"ncbi_gene_id": 9308, "symbol": "CD83", "modal_row": {"huge": True}},
+                        "gate_expression": f"{gene.upper()} AND CD83",
+                    },
                     "rescue_icar": {},
                     "top_healthy_liabilities": [
                         {
@@ -320,8 +323,12 @@ class _FakeClient:
                     "summary_sentence": "Pairing as CD8B AND IL7R achieves 100.0% vital-organ safety.",
                 },
                 "csi_clean": {
-                    "winner": {"gene_a": "CD8B", "gene_b": "IL7R", "gate_type": "AND"},
-                    "best_single": {"gene": "CD8B"},
+                    "winner": {
+                        "gene_a": {"ncbi_gene_id": 926, "symbol": "CD8B", "modal_row": {"huge": True}},
+                        "gene_b": {"ncbi_gene_id": 3575, "symbol": "IL7R", "organ_map": {"huge": True}},
+                        "gate_type": "AND",
+                    },
+                    "best_single": {"gene": {"ncbi_gene_id": 926, "symbol": "CD8B"}},
                     "best_and": {"gene_a": "CD8B", "gene_b": "IL7R"},
                     "top_singles": [{"gene": "CD8B"}],
                     "top_and_gates": [{"gene_a": "CD8B", "gene_b": "IL7R"}],
@@ -575,13 +582,17 @@ def test_all_11_tools_authenticated_and_clickable_citations(monkeypatch: pytest.
     r4 = server.check_organ_safety("MS4A1", drilldown_organ="hematopoietic_blood_bm")
     assert r4["status"] == "ok"
     assert any("/details-gene/931" in c["url"] for c in r4["citations"])
+    assert any("/details-gene/9308" in c["url"] for c in r4["citations"])
+    assert all("%7B" not in c["url"] for c in r4["citations"])
     assert any("/details-tissue/UBERON0000178" in c["url"] for c in r4["citations"])
     assert r4["data"]["organ_drilldown"]["organ_id"] == "hematopoietic_blood_bm"
 
     r5 = server.design_surface_logic_gate(cell="CL0000907", mode="therapeutic")
     assert r5["status"] == "ok"
     assert any("/details-cell/CL0000907" in c["url"] for c in r5["citations"])
-    assert any("/details-gene/CD8B" in c["url"] for c in r5["citations"])
+    assert any("/details-gene/926" in c["url"] for c in r5["citations"])
+    assert any("/details-gene/3575" in c["url"] for c in r5["citations"])
+    assert all("%7B" not in c["url"] for c in r5["citations"])
 
     r5_panel = server.design_surface_logic_gate(cell="CL0000907", mode="panel")
     assert r5_panel["status"] == "ok"

@@ -85,6 +85,101 @@ def _clamp_int(val: int, lo: int, hi: int) -> int:
     return max(lo, min(hi, int(val)))
 
 
+def _extract_gene_ref(val: Any) -> tuple[str, int | None]:
+    """Extract `(SYMBOL, ncbi_gene_id)` safely whether `val` is a symbol string or a nested gene dict."""
+    if isinstance(val, dict):
+        raw_sym = val.get("symbol")
+        if raw_sym is None:
+            raw_sym = val.get("gene")
+        if isinstance(raw_sym, dict):
+            return _extract_gene_ref(raw_sym)
+        sym = raw_sym.strip().upper() if isinstance(raw_sym, str) else ""
+        if sym.startswith("{") or len(sym) > 32:
+            sym = ""
+        raw_id = val.get("ncbi_gene_id") or val.get("geneID") or val.get("gene_id_ncbi")
+        entrez = int(raw_id) if isinstance(raw_id, (int, float)) and int(raw_id) > 0 else None
+        if entrez is None and isinstance(raw_id, str) and raw_id.isdigit():
+            entrez = int(raw_id)
+        return sym, entrez
+    if isinstance(val, str):
+        clean = val.strip().upper()
+        if clean and not clean.startswith("{") and len(clean) <= 32:
+            return clean, None
+    return "", None
+
+
+def _trim_gene_node(val: Any, *, base_url: str) -> Any:
+    """Reduce a nested Target Search gene dict to compact essential metrics + canonical Gene Page URL."""
+    if not isinstance(val, dict):
+        return sanitize_value(val)
+    sym, entrez = _extract_gene_ref(val)
+    out = pick_keys(
+        val,
+        [
+            "symbol",
+            "ncbi_gene_id",
+            "gene_id",
+            "csi_score",
+            "calibrated_probability",
+            "confidence_class",
+            "evidence_tier",
+            "prevalence_target",
+            "compartment",
+            "is_surface",
+            "leonore_cd",
+            "target_coverage_pct",
+            "pan_organ_safety_pct",
+            "vital_organ_risk",
+            "therapeutic_window",
+            "n_protected_high_hits",
+            "gate_type",
+            "gate_expression",
+        ],
+    )
+    if sym or entrez:
+        out["url"] = gene_url(entrez or sym, base_url=base_url)
+    return out
+
+
+def _trim_gate_candidate(obj: Any, *, base_url: str) -> dict[str, Any]:
+    """Return a compact, LLM-friendly Target Search gate summary without duplicated organ/modal blobs."""
+    if not isinstance(obj, dict) or not obj:
+        return {}
+    out = pick_keys(
+        obj,
+        [
+            "gate_type",
+            "gate_expression",
+            "expression",
+            "architecture",
+            "symbol",
+            "ncbi_gene_id",
+            "indication_label",
+            "target_coverage_pct",
+            "pan_organ_safety_pct",
+            "post_rescue_safety_pct",
+            "single_gene_safety_pct",
+            "vital_organ_risk",
+            "therapeutic_window",
+            "efficacy",
+            "n_protected_high_hits",
+            "csi_score",
+            "confidence_class",
+            "leonore_cd",
+            "brake_healthy_prev_pct",
+        ],
+    )
+    for k in ("gene", "gene_a", "gene_b", "gene_c", "partner_gene"):
+        if k in obj and obj[k] is not None:
+            out[k] = _trim_gene_node(obj[k], base_url=base_url)
+    if isinstance(obj.get("worst_vital_hit"), dict):
+        out["worst_vital_hit"] = pick_keys(
+            obj["worst_vital_hit"],
+            ["organ_id", "organ_label", "cell_id", "cell_name", "tissue_id", "tissue_label", "score", "csi_score", "bio_prev_pct"],
+        )
+    return out
+
+
 def _context_citations(context_str: str, *, base_url: str) -> list[dict[str, str]]:
     """Extract canonical tissue and disease page citations from a `UBERON...|MONDO...` context string."""
     out: list[dict[str, str]] = []
@@ -488,14 +583,37 @@ def check_organ_safety(
             dd = client.address.organ_drilldown(symbol, str(drilldown_organ).strip(), as_dataframe=True)
             if isinstance(dd, pd.DataFrame):
                 drilldown_rows = df_to_records(dd, limit=_clamp_int(drilldown_limit, 1, 50))
+                for drow in drilldown_rows:
+                    dcid = str(drow.get("cell_id") or "").strip()
+                    if dcid:
+                        drow["cell_url"] = cell_url(normalize_cell_slug(dcid), base_url=base)
+                    dtid = str(drow.get("tissue_id") or "").strip()
+                    if dtid:
+                        drow["tissue_url"] = tissue_url(normalize_tissue_slug(dtid), base_url=base)
 
         g_url = gene_url(entrez_id if entrez_id > 0 else symbol, base_url=base)
         citations: list[dict[str, str]] = [make_citation(f"{symbol} Gene Page", g_url, "gene")]
 
         rescue_gate = csi_clean.get("rescue_gate") if isinstance(csi_clean.get("rescue_gate"), dict) else {}
-        partner_gene = str(rescue_gate.get("partner_gene") or "").strip().upper()
-        if partner_gene:
-            citations.append(make_citation(f"{partner_gene} (Rescue Partner)", gene_url(partner_gene, base_url=base), "gene"))
+        partner_sym, partner_id = _extract_gene_ref(rescue_gate.get("partner_gene"))
+        if partner_sym or partner_id:
+            citations.append(
+                make_citation(
+                    f"{partner_sym or partner_id} (Rescue Partner)",
+                    gene_url(partner_id or partner_sym, base_url=base),
+                    "gene",
+                )
+            )
+        rescue_icar = csi_clean.get("rescue_icar") if isinstance(csi_clean.get("rescue_icar"), dict) else {}
+        icar_sym, icar_id = _extract_gene_ref(rescue_icar.get("gene_b"))
+        if (icar_sym or icar_id) and icar_sym != partner_sym:
+            citations.append(
+                make_citation(
+                    f"{icar_sym or icar_id} (iCAR Safety Brake)",
+                    gene_url(icar_id or icar_sym, base_url=base),
+                    "gene",
+                )
+            )
 
         for row in healthy_liabilities[:6]:
             cid = str(row.get("cell_id") or "").strip()
@@ -540,8 +658,8 @@ def check_organ_safety(
                 ],
             ),
             "organ_safety_map": organ_summary,
-            "rescue_gate": sanitize_value(rescue_gate),
-            "rescue_icar": sanitize_value(csi_clean.get("rescue_icar") or {}),
+            "rescue_gate": _trim_gate_candidate(rescue_gate, base_url=base),
+            "rescue_icar": _trim_gate_candidate(rescue_icar, base_url=base),
             "top_healthy_liabilities": healthy_liabilities,
             "top_disease_indications": disease_indications,
             "hidden_low_csi_liabilities": sanitize_value((raw.get("hidden_low_csi_liabilities") or [])[:5]),
@@ -628,8 +746,14 @@ def design_surface_logic_gate(
             citations.append(make_citation(f"Target Cell {c_slug}", cell_url(c_slug, base_url=base), "cell"))
         citations.extend(_context_citations(context, base_url=base))
 
-        # Collect top gene symbols from winner/gates/panel to emit clickable Gene Page citations
-        mentioned_genes: list[str] = []
+        # Collect top gene references from winner/gates/panel to emit canonical Gene Page citations
+        mentioned_genes: dict[str, int | None] = {}
+
+        def _remember_gene(ref: Any) -> None:
+            sym, eid = _extract_gene_ref(ref)
+            if sym and (sym not in mentioned_genes or (mentioned_genes[sym] is None and eid is not None)):
+                mentioned_genes[sym] = eid
+
         for candidate_block in (
             csi_clean.get("winner"),
             csi_clean.get("best_single"),
@@ -637,43 +761,50 @@ def design_surface_logic_gate(
             csi_clean.get("best_and_not"),
         ):
             if isinstance(candidate_block, dict):
-                for gk in ("gene", "symbol", "gene_a", "gene_b", "gene_c"):
-                    g = str(candidate_block.get(gk) or "").strip().upper()
-                    if g and g not in mentioned_genes:
-                        mentioned_genes.append(g)
+                _remember_gene(candidate_block)
+                for gk in ("gene", "gene_a", "gene_b", "gene_c", "partner_gene"):
+                    _remember_gene(candidate_block.get(gk))
 
         panel_markers = csi_clean.get("panel") or csi_clean.get("markers") or raw.get("panel") or []
         if isinstance(panel_markers, list):
             for pm in panel_markers[:10]:
-                if isinstance(pm, dict):
-                    g = str(pm.get("symbol") or pm.get("gene") or "").strip().upper()
-                    if g and g not in mentioned_genes:
-                        mentioned_genes.append(g)
+                _remember_gene(pm)
 
-        for sym in mentioned_genes[:8]:
-            citations.append(make_citation(f"{sym} Gene Page", gene_url(sym, base_url=base), "gene"))
+        for sym, eid in list(mentioned_genes.items())[:8]:
+            citations.append(make_citation(f"{sym} Gene Page", gene_url(eid or sym, base_url=base), "gene"))
 
         summary = str(verdict.get("summary_sentence") or "").strip()
         if not summary:
-            rec_expr = verdict.get("recommended_expression") or ", ".join(mentioned_genes[:4]) or "computed"
+            rec_expr = verdict.get("recommended_expression") or ", ".join(list(mentioned_genes.keys())[:4]) or "computed"
             summary = f"Compiled Genular {mode_clean} surface specification: {rec_expr}."
+
+        organ_map_compact: dict[str, Any] = {}
+        raw_omap = csi_clean.get("organ_safety_map")
+        if isinstance(raw_omap, dict):
+            for oid, entry in raw_omap.items():
+                if isinstance(entry, dict):
+                    organ_map_compact[str(oid)] = pick_keys(
+                        entry,
+                        ["label", "status", "risk_pct", "safety_pct", "protected", "n_high_hits"],
+                    )
 
         data: dict[str, Any] = {
             "mode": mode_clean,
             "resolved": sanitize_value(resolved.get("processed_query") or resolved),
             "verdict": sanitize_value(verdict),
-            "winner": sanitize_value(csi_clean.get("winner") or {}),
-            "best_single": sanitize_value(csi_clean.get("best_single") or {}),
-            "best_and": sanitize_value(csi_clean.get("best_and") or {}),
-            "best_or": sanitize_value(csi_clean.get("best_or") or {}),
-            "best_and_not": sanitize_value(csi_clean.get("best_and_not") or {}),
-            "best_three_gene": sanitize_value(csi_clean.get("best_three_gene") or {}),
-            "top_singles": sanitize_value((csi_clean.get("top_singles") or [])[:5]),
-            "top_and_gates": sanitize_value((csi_clean.get("top_and_gates") or [])[:5]),
+            "winner": _trim_gate_candidate(csi_clean.get("winner"), base_url=base),
+            "best_single": _trim_gate_candidate(csi_clean.get("best_single"), base_url=base),
+            "best_and": _trim_gate_candidate(csi_clean.get("best_and"), base_url=base),
+            "best_or": _trim_gate_candidate(csi_clean.get("best_or"), base_url=base),
+            "best_and_not": _trim_gate_candidate(csi_clean.get("best_and_not"), base_url=base),
+            "best_three_gene": _trim_gate_candidate(csi_clean.get("best_three_gene"), base_url=base),
+            "top_singles": [_trim_gate_candidate(x, base_url=base) for x in (csi_clean.get("top_singles") or [])[:5]],
+            "top_and_gates": [_trim_gate_candidate(x, base_url=base) for x in (csi_clean.get("top_and_gates") or [])[:5]],
+            "organ_safety_map": organ_map_compact,
             "quota": sanitize_value(raw.get("quota") or {}),
         }
         if mode_clean == "panel" and panel_markers:
-            data["panel_markers"] = sanitize_value(panel_markers[:20])
+            data["panel_markers"] = [_trim_gene_node(pm, base_url=base) for pm in panel_markers[:20]]
 
         return build_response_envelope(
             tool="design_surface_logic_gate",
@@ -1460,10 +1591,11 @@ def search_pathway_csi(
             citations = [make_citation(f"{g} Gene Page", gene_url(g, base_url=base), "gene") for g in clean_genes[:5]]
             for r in rows:
                 pid = str(r.get("id") or r.get("pathway_id") or "").strip()
+                pname = str(r.get("name") or r.get("term") or pid).strip()
                 if pid:
                     r["pathway_url"] = pathway_url(pid, base_url=base)
                     if len(citations) < 12:
-                        citations.append(make_citation(str(r.get("name") or pid), r["pathway_url"], "pathway"))
+                        citations.append(make_citation(f"{pname} ({pid})" if pname != pid else pid, r["pathway_url"], "pathway"))
             return build_response_envelope(
                 tool="search_pathway_csi",
                 summary=f"Found {len(rows)} pathways containing {', '.join(clean_genes[:6])}.",
@@ -1480,10 +1612,11 @@ def search_pathway_csi(
             citations = []
             for r in rows:
                 pid = str(r.get("id") or r.get("pathway_id") or "").strip()
+                pname = str(r.get("name") or r.get("term") or pid).strip()
                 if pid:
                     r["pathway_url"] = pathway_url(pid, base_url=base)
                     if len(citations) < 12:
-                        citations.append(make_citation(str(r.get("name") or pid), r["pathway_url"], "pathway"))
+                        citations.append(make_citation(f"{pname} ({pid})" if pname != pid else pid, r["pathway_url"], "pathway"))
             if not citations:
                 citations.append(make_citation("Genular Pathways", f"{base}/explore-pathways", "page"))
             return build_response_envelope(
