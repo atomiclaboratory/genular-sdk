@@ -1,0 +1,38 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "org.atomic-lab/genular-mcp",
+  "title": "Genular Cell Significance Index (CSI) Atlas",
+  "description": "Official read-only MCP server for the Genular Human Single-Cell Reference Atlas powered by the Cell Significance Index (CSI), 12-organ target safety audits, marker-list auditing, and Disease-to-Health State Restoration.",
+  "version": "2.3.0",
+  "websiteUrl": "https://genular.atomic-lab.org",
+  "repository": {
+    "url": "https://github.com/atomiclaboratory/genular-sdk",
+    "source": "github",
+    "subfolder": "mcp"
+  },
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "genular-mcp",
+      "version": "2.3.0",
+      "runtimeHint": "uvx",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "GENULAR_API_KEY",
+          "description": "Optional personal Genular REST API key for higher rate limits and full multi-omic workflows (free for academic researchers at https://genular.atomic-lab.org/register?src=genular-mcp). Anonymous free-tier access works without a key.",
+          "isRequired": false,
+          "isSecret": true
+        },
+        {
+          "name": "GENULAR_BASE_URL",
+          "description": "Optional base URL override (defaults to https://genular.atomic-lab.org).",
+          "isRequired": false,
+          "isSecret": false
+        }
+      ]
+    }
+  ]
+}

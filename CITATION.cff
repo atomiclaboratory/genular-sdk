@@ -1,6 +1,6 @@
 cff-version: 1.2.0
-title: "Genular Python and R SDKs"
-message: "If you use the Genular SDKs or Cell Significance Index (CSI) atlas in your research, please cite the Genular platform."
+title: "Genular Python SDK, R SDK, and MCP Server"
+message: "If you use the Genular SDKs, MCP server, or Cell Significance Index (CSI) atlas in your research, please cite the Genular platform."
 type: software
 authors:
   - family-names: "Tomic"
@@ -11,17 +11,19 @@ authors:
     given-names: "Adriana"
     email: "adriana@atomic-lab.org"
     affiliation: "aTomic Laboratory"
-version: 2.2.0
+version: 2.3.0
 license: MIT
 url: "https://genular.atomic-lab.org"
 repository-code: "https://github.com/atomiclaboratory/genular-sdk"
-abstract: "Official Python and R client libraries for the Genular human single-cell reference atlas (Cell Significance Index, CSI), Target Search, Disease-to-Health State Restoration, Expression Explorer, Cross-Axis Discovery Atlases, Proteome Atlas, Cohort Analysis, and multi-omic knowledgebase."
+abstract: "Official Python SDK, R SDK, and read-only Model Context Protocol (MCP) server for the Genular human single-cell reference atlas powered by the Cell Significance Index (CSI), Target Search, Disease-to-Health State Restoration, Expression Explorer, Cross-Axis Discovery Atlases, Proteome Atlas, Cohort Analysis, and multi-omic knowledgebase."
 keywords:
   - single-cell
   - systems-immunology
   - bioinformatics
   - cell-ontology
   - cell-significance-index
+  - model-context-protocol
+  - mcp
   - scanpy
   - seurat
   - car-t

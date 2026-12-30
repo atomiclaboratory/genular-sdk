@@ -1,0 +1,79 @@
+[build-system]
+requires = ["setuptools>=77.0.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "genular-mcp"
+version = "2.3.0"
+description = "Official read-only Model Context Protocol (MCP) server for the Genular Human Single-Cell Reference Atlas powered by the Cell Significance Index (CSI), Target Search, Disease-to-Health State Restoration, and Multi-Omic Knowledgebase"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+authors = [
+    { name = "Ivan Tomic", email = "ivan@atomic-lab.org" },
+    { name = "Adriana Tomic", email = "adriana@atomic-lab.org" }
+]
+maintainers = [
+    { name = "Ivan Tomic", email = "ivan@atomic-lab.org" },
+    { name = "Adriana Tomic", email = "adriana@atomic-lab.org" }
+]
+keywords = [
+    "mcp",
+    "model-context-protocol",
+    "single-cell",
+    "bioinformatics",
+    "systems-immunology",
+    "cell-ontology",
+    "car-t",
+    "drug-repurposing",
+    "genular",
+    "csi"
+]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Bio-Informatics",
+]
+dependencies = [
+    "genular>=2.3.0",
+    "mcp>=1.9.0",
+    "pydantic>=2.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+    "ruff>=0.4.0",
+]
+
+[project.scripts]
+genular-mcp = "genular_mcp.cli:main"
+
+[project.urls]
+Homepage = "https://genular.atomic-lab.org"
+Documentation = "https://genular.atomic-lab.org/api-docs/"
+Repository = "https://github.com/atomiclaboratory/genular-sdk"
+Issues = "https://github.com/atomiclaboratory/genular-sdk/issues"
+Contact = "https://genular.atomic-lab.org/contact"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 108
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["E501", "B008"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"

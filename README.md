@@ -1,6 +1,6 @@
-# Genular SDKs (Python & R)
+# Genular SDKs & MCP Server (Python, R & MCP)
 
-Official **Python** and **R** client packages for the **[Genular Human Single-Cell Reference Atlas](https://genular.atomic-lab.org)** powered by the **Cell Significance Index (CSI)**.
+Official **Python**, **R**, and **Model Context Protocol (MCP)** client packages for the **[Genular Human Single-Cell Reference Atlas](https://genular.atomic-lab.org)** powered by the **Cell Significance Index (CSI)**.
 
 - **Web Platform:** <https://genular.atomic-lab.org>
 - **Interactive API Docs:** <https://genular.atomic-lab.org/api-docs/>
@@ -27,6 +27,7 @@ The **Cell Significance Index (CSI)** provides a calibrated, multi-cohort replic
 | :--- | :--- | :--- | :--- |
 | [`python/`](python/) | `genular` (Python >= 3.10) | `2.3.0` | Typed `httpx`/`pandas`/`pydantic` SDK, CLI (`genular`), Scanpy & `AnnData` bridges (`genular.tl`, `genular.pl`), ID harmonization, multi-omic triage, proteomics cell-origin, locus/HPO & tri-modal verification |
 | [`r/`](r/) | `genular` (R >= 4.1) | `2.3.0` | `httr2`/`tibble` SDK with `genular_provenance()`, native `Seurat` & `SingleCellExperiment` bridges, ID harmonization, multi-omic triage, proteomics cell-origin, locus/HPO & tri-modal verification |
+| [`mcp/`](mcp/) | `genular-mcp` (Python >= 3.10) | `2.3.0` | Official read-only MCP server (11 tools, 3 resources, 3 prompts) for Claude Desktop, Cursor, Claude Code, and AI coding agents with clickable `https://genular.atomic-lab.org/details-*` citations |
 | [`examples/`](examples/) | Bioinformatics Recipes | `2.3.0` | Eleven verified Python & R end-to-end pipelines covering CSI discovery, cohort auditing, target safety, State Restoration, plasticity, ID harmonization, hit-list triage, proteomics, locus/HPO, tri-modal verification, and CITE-seq/flow panels |
 
 ---
@@ -86,6 +87,20 @@ remotes::install_github("atomiclaboratory/genular-sdk", subdir = "r", ref = "mas
 # Or from a local clone
 remotes::install_local("r")
 ```
+
+### MCP Server (Claude Desktop, Cursor, Claude Code, Coding Agents)
+
+```bash
+# Directly from GitHub (master branch)
+pip install "git+https://github.com/atomiclaboratory/genular-sdk.git@master#subdirectory=python"
+pip install "git+https://github.com/atomiclaboratory/genular-sdk.git@master#subdirectory=mcp"
+
+# Verify connectivity and print client config
+genular-mcp doctor
+genular-mcp print-config --client claude-desktop
+```
+
+See [`mcp/README.md`](mcp/README.md) for Claude Desktop, Cursor, Claude Code, and Streamable HTTP setup snippets.
 
 ---
 
@@ -150,7 +165,7 @@ her2_audit <- audit_gene_safety("ERBB2")
 drugs <- get_restoration_drugs("MONDO0005101", tissue_id = "UBERON0001155", max_drugs = 10)
 ```
 
-See [`python/README.md`](python/README.md), [`r/README.md`](r/README.md), and [`examples/`](examples/) for full documentation and workflows.
+See [`python/README.md`](python/README.md), [`r/README.md`](r/README.md), [`mcp/README.md`](mcp/README.md), and [`examples/`](examples/) for full documentation and workflows.
 
 ---
 
@@ -162,5 +177,5 @@ See [`python/README.md`](python/README.md), [`r/README.md`](r/README.md), and [`
 
 ## Licensing
 
-- **Python & R SDK Source Code:** Licensed under the **MIT License** (see [`LICENSE`](LICENSE)).
+- **Python, R & MCP Server Source Code:** Licensed under the **MIT License** (see [`LICENSE`](LICENSE)).
 - **Genular Atlas Data & API Usage:** Free for academic and non-commercial research (CC BY-NC 4.0, For Research Use Only). Commercial and enterprise API/data licensing is available at <https://genular.atomic-lab.org/enterprise-licensing>.

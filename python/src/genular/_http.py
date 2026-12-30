@@ -28,7 +28,8 @@ from .version import __version__
 
 def build_user_agent(interface: str = "sdk") -> str:
     """Build a standard, pure-ASCII, non-PII HTTP User-Agent identifying SDK runtime."""
-    iface = "cli" if str(interface).strip().lower() == "cli" else "sdk"
+    raw_iface = str(interface).strip().lower()
+    iface = raw_iface if raw_iface in {"sdk", "cli", "mcp"} else "sdk"
     py_ver = f"{sys.version_info.major}.{sys.version_info.minor}"
     os_name = (platform.system() or "Unknown").strip() or "Unknown"
     return f"genular-python/{__version__} (Python/{py_ver}; {os_name}; {iface}; +https://genular.atomic-lab.org)"
