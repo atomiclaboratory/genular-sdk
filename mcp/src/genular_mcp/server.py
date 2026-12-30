@@ -1408,35 +1408,122 @@ def compare_cell_contexts(
         c_url = cell_url(cid, base_url=base)
         citations: list[dict[str, str]] = [make_citation(f"Cell Profile {cid}", c_url, "cell")]
 
+        def _partition_contexts(df: pd.DataFrame) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+            all_rows = df_to_records(df, limit=120)
+            comparable_rows: list[dict[str, Any]] = []
+            exploratory_rows: list[dict[str, Any]] = []
+            for row in all_rows:
+                comp_flag = row.get("comparable")
+                n_prob = row.get("n_prob_eligible_genes")
+                if comp_flag is False or (isinstance(n_prob, (int, float)) and int(n_prob) <= 0):
+                    exploratory_rows.append(row)
+                else:
+                    comparable_rows.append(row)
+            return comparable_rows, exploratory_rows
+
         if not context_a or not context_b:
             ctx_df = client.cells.contexts(cid, baseline=baseline, as_dataframe=True)
             assert isinstance(ctx_df, pd.DataFrame)
             prov = extract_release_provenance(ctx_df)
-            available = df_to_records(ctx_df, limit=40)
+            comparable, exploratory = _partition_contexts(ctx_df)
+            comparable_trimmed = comparable[:40]
+            exploratory_trimmed = exploratory[:15]
+            summary = (
+                f"Found {len(comparable)} probability-eligible comparable CSI contexts for {cid}"
+                + (
+                    f" (plus {len(exploratory)} exploratory-only under-replicated Class D contexts excluded from calibrated comparison)."
+                    if exploratory
+                    else "."
+                )
+                + " Pass any two contexts from `comparable_contexts` as `context_a` and `context_b`."
+            )
             return build_response_envelope(
                 tool="compare_cell_contexts",
-                summary=(
-                    f"Listed {len(available)} available CSI contexts for {cid}. "
-                    "Pass any two context strings as `context_a` and `context_b` to compute Delta-CSI rewiring."
-                ),
+                summary=summary,
                 data={
                     "cell_id": cid,
                     "cell_url": c_url,
-                    "available_contexts": available,
+                    "comparable_contexts": comparable_trimmed,
+                    "available_contexts": comparable_trimmed,
+                    "exploratory_only_contexts": exploratory_trimmed,
+                    "replication_note": (
+                        "Calibrated cross-context comparison requires probability-eligible genes (at least 3 actual "
+                        "and Kish-effective biological detection units). Exploratory-only contexts (n_prob_eligible_genes=0, "
+                        "typically single-donor/K=1 Class D clusters) are withheld by CSI's anti-pseudoreplication guard "
+                        "from Delta-CSI comparison, though raw exploratory genes can still be viewed via `get_cell_markers`."
+                    ),
                 },
                 citations=citations,
                 release_provenance=prov,
             )
 
         lim = _clamp_int(limit, 5, 100)
-        cmp = client.vcd.compare_cell_states(
-            cid,
-            context_a.strip(),
-            cid,
-            context_b.strip(),
-            baseline=baseline,
-            limit=lim,
-        )
+        try:
+            cmp = client.vcd.compare_cell_states(
+                cid,
+                context_a.strip(),
+                cid,
+                context_b.strip(),
+                baseline=baseline,
+                limit=lim,
+            )
+        except GenularValidationError as cmp_exc:
+            if "probability-eligible" not in str(cmp_exc).lower():
+                raise
+            # Enrich the replication-guard refusal with exact per-side sample/dataset counts and valid alternatives.
+            ctx_df = client.cells.contexts(cid, baseline=baseline, as_dataframe=True)
+            assert isinstance(ctx_df, pd.DataFrame)
+            prov = extract_release_provenance(ctx_df)
+            comparable, exploratory = _partition_contexts(ctx_df)
+            by_ctx = {str(r.get("context") or ""): r for r in (comparable + exploratory)}
+            info_a = by_ctx.get(context_a.strip())
+            info_b = by_ctx.get(context_b.strip())
+            citations.extend(_context_citations(context_a, base_url=base))
+            citations.extend(_context_citations(context_b, base_url=base))
+
+            side_notes: list[str] = []
+            for label_side, ctx_key, info in (
+                ("Side A", context_a.strip(), info_a),
+                ("Side B", context_b.strip(), info_b),
+            ):
+                if info and (info.get("comparable") is False or int(info.get("n_prob_eligible_genes") or 0) <= 0):
+                    side_notes.append(
+                        f"{label_side} ({info.get('label') or ctx_key}): n_datasets={info.get('n_datasets')}, "
+                        f"n_samples={info.get('n_samples')}, n_cells={info.get('n_cells')}, "
+                        f"n_prob_eligible_genes=0 (Class D exploratory only; below CSI's >=3 biological-unit calibration threshold)"
+                    )
+            detail = (
+                "; ".join(side_notes)
+                if side_notes
+                else str(cmp_exc)
+            )
+            return build_response_envelope(
+                tool="compare_cell_contexts",
+                status="insufficient_replication",
+                summary=(
+                    f"CSI anti-pseudoreplication guard withheld calibrated comparison for {cid}: {detail}. "
+                    f"Choose from the {len(comparable)} probability-eligible `comparable_contexts` below, "
+                    "or compare a resolved Cell Ontology subtype with multi-donor replication in that tissue."
+                ),
+                data={
+                    "cell_id": cid,
+                    "cell_url": c_url,
+                    "reason": "insufficient_biological_replication",
+                    "api_message": str(cmp_exc),
+                    "side_A_context_metadata": info_a,
+                    "side_B_context_metadata": info_b,
+                    "comparable_contexts": comparable[:15],
+                    "guidance": (
+                        "This is an intentional CSI statistical safeguard, not missing data: contexts with <3 "
+                        "independent biological detection units (often n=1 single-donor Class D annotations under "
+                        "an umbrella Cell Ontology term) do not receive calibrated probabilities (p_cal=null). "
+                        "Use `get_cell_markers` to inspect exploratory genes for that context, or select a "
+                        "replicated context from `comparable_contexts` or a more specific resolved cell subtype."
+                    ),
+                },
+                citations=citations,
+                release_provenance=prov,
+            )
         prov = extract_release_provenance(cmp)
         citations.extend(_context_citations(context_a, base_url=base))
         citations.extend(_context_citations(context_b, base_url=base))

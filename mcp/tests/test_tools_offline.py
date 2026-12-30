@@ -15,6 +15,7 @@ from genular.exceptions import (
     GenularNotFoundError,
     GenularQuotaExceededError,
     GenularRateLimitError,
+    GenularValidationError,
 )
 from genular.models import ApiKeyStatus
 
@@ -776,3 +777,78 @@ def test_cli_print_config_and_doctor(monkeypatch: pytest.MonkeyPatch, capsys: py
     assert doc["api_reachable"] is True
     assert doc["key_valid"] is True
     assert doc["release_id"] == "csi2_test_r1"
+
+
+def test_compare_cell_contexts_separates_exploratory_and_explains_replication_guard(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake = _FakeClient(authenticated=True)
+
+    def _mixed_contexts(cell_ids: str, **_: Any) -> pd.DataFrame:
+        return pd.DataFrame(
+            [
+                {
+                    "cell_id": "CL0000813",
+                    "cell_name": "memory T cell",
+                    "context": "UBERON0000178|PATO0000461",
+                    "label": "Blood + Healthy",
+                    "max_score": 59.99,
+                    "n_cells": 7291,
+                    "n_datasets": 10,
+                    "n_samples": 24,
+                    "n_prob_eligible_genes": 2462,
+                    "n_supported_genes": 0,
+                    "comparable": True,
+                },
+                {
+                    "cell_id": "CL0000813",
+                    "cell_name": "memory T cell",
+                    "context": "UBERON0002048|PATO0000461",
+                    "label": "Lung + Healthy",
+                    "max_score": 75.5,
+                    "n_cells": 1339,
+                    "n_datasets": 1,
+                    "n_samples": 1,
+                    "n_prob_eligible_genes": 0,
+                    "n_supported_genes": 0,
+                    "comparable": False,
+                },
+            ]
+        )
+
+    def _reject_exploratory(*_: Any, **__: Any) -> dict[str, Any]:
+        raise GenularValidationError(
+            "No probability-eligible CSI reference vector was found for Side A (memory T cell in Lung + Healthy).",
+            status_code=400,
+        )
+
+    monkeypatch.setattr(fake.cells, "resolve_cell_id", lambda q: "CL0000813")
+    monkeypatch.setattr(fake.cells, "contexts", _mixed_contexts)
+    monkeypatch.setattr(fake.vcd, "compare_cell_states", _reject_exploratory)
+    monkeypatch.setattr(server, "get_mcp_client", lambda: fake)
+    monkeypatch.setattr(
+        server,
+        "get_auth_context",
+        lambda: {"authenticated": True, "auth_source": "env", "api_key_masked": "x", "base_url": "https://genular.atomic-lab.org", "cache_enabled": False, "register_url": "https://genular.atomic-lab.org/register?src=genular-mcp"},
+    )
+
+    listed = server.compare_cell_contexts("memory T cell")
+    assert listed["status"] == "ok"
+    assert len(listed["data"]["comparable_contexts"]) == 1
+    assert listed["data"]["comparable_contexts"][0]["context"] == "UBERON0000178|PATO0000461"
+    assert len(listed["data"]["exploratory_only_contexts"]) == 1
+    assert listed["data"]["exploratory_only_contexts"][0]["context"] == "UBERON0002048|PATO0000461"
+    assert "anti-pseudoreplication" in listed["data"]["replication_note"]
+
+    cmp_blocked = server.compare_cell_contexts(
+        "memory T cell",
+        context_a="UBERON0002048|PATO0000461",
+        context_b="UBERON0000178|PATO0000461",
+    )
+    assert cmp_blocked["status"] == "insufficient_replication"
+    assert cmp_blocked["data"]["reason"] == "insufficient_biological_replication"
+    assert cmp_blocked["data"]["side_A_context_metadata"]["n_samples"] == 1
+    assert cmp_blocked["data"]["side_A_context_metadata"]["n_prob_eligible_genes"] == 0
+    assert len(cmp_blocked["data"]["comparable_contexts"]) == 1
+    assert "n_samples=1" in cmp_blocked["summary"]
+    assert "anti-pseudoreplication" in cmp_blocked["summary"]

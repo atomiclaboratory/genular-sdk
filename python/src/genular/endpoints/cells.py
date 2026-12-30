@@ -129,6 +129,14 @@ class CellsEndpoint:
             cid = entry.get("cell_id")
             cname = entry.get("cell_name")
             for ctx in entry.get("contexts") or []:
+                raw_prob_elig = ctx.get("nProbEligibleGenes")
+                n_prob_elig = int(raw_prob_elig) if isinstance(raw_prob_elig, (int, float)) else None
+                is_overall = str(ctx.get("context") or "").strip().lower() == "overall"
+                comparable = (
+                    (n_prob_elig > 0)
+                    if n_prob_elig is not None
+                    else (True if is_overall else None)
+                )
                 rows.append(
                     {
                         "cell_id": cid,
@@ -136,6 +144,18 @@ class CellsEndpoint:
                         "context": ctx.get("context"),
                         "label": ctx.get("label"),
                         "max_score": ctx.get("maxScore"),
+                        "n_cells": ctx.get("nCells"),
+                        "n_datasets": ctx.get("nDatasets"),
+                        "n_samples": ctx.get("nSamples"),
+                        "n_eligible_genes": ctx.get("nEligibleGenes"),
+                        "n_prob_eligible_genes": n_prob_elig,
+                        "n_supported_genes": ctx.get("nSupportedGenes"),
+                        "n_provisional_genes": ctx.get("nProvisionalGenes"),
+                        "n_class_a": ctx.get("nClassA"),
+                        "n_class_b": ctx.get("nClassB"),
+                        "n_class_c": ctx.get("nClassC"),
+                        "baseline_mode": ctx.get("baselineMode"),
+                        "comparable": comparable,
                     }
                 )
         df = pd.DataFrame(rows)
