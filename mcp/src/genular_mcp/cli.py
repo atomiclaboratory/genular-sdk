@@ -36,7 +36,20 @@ def _build_client_config(client_name: str, *, use_uvx: bool = True) -> dict[str,
 
     if client_name == "claude-code":
         return {
-            "cli_command": "claude mcp add genular -- uvx genular-mcp",
+            "cli_command": "claude mcp add genular -e GENULAR_API_KEY=your_api_key_here -- "
+            + ("uvx genular-mcp" if use_uvx else "genular-mcp"),
+            "mcpServers": {"genular": entry},
+        }
+    if client_name == "gemini-cli":
+        return {
+            "config_path": "~/.gemini/settings.json",
+            "cli_command": "gemini mcp add genular -e GENULAR_API_KEY=your_api_key_here -- "
+            + ("uvx genular-mcp" if use_uvx else "genular-mcp"),
+            "mcpServers": {"genular": entry},
+        }
+    if client_name == "antigravity":
+        return {
+            "config_path": "~/.gemini/config/mcp_config.json",
             "mcpServers": {"genular": entry},
         }
     return {"mcpServers": {"genular": entry}}
@@ -121,9 +134,9 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     cfg_parser.add_argument(
         "--client",
-        choices=["claude-desktop", "cursor", "claude-code"],
-        default="claude-desktop",
-        help="Target MCP host client (default: claude-desktop).",
+        choices=["antigravity", "gemini-cli", "claude-desktop", "cursor", "claude-code"],
+        default="antigravity",
+        help="Target MCP host client (default: antigravity).",
     )
     cfg_parser.add_argument(
         "--direct",

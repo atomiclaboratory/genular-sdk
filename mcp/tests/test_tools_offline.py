@@ -702,8 +702,20 @@ def test_resources_and_prompts_offline(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_cli_print_config_and_doctor(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
-    rc = cli.main(["print-config", "--client", "claude-desktop"])
+    rc = cli.main(["print-config", "--client", "antigravity", "--direct"])
     assert rc == 0
+    out_agy = json.loads(capsys.readouterr().out)
+    assert out_agy["config_path"] == "~/.gemini/config/mcp_config.json"
+    assert out_agy["mcpServers"]["genular"]["command"] == "genular-mcp"
+
+    rc_gem = cli.main(["print-config", "--client", "gemini-cli", "--direct"])
+    assert rc_gem == 0
+    out_gem = json.loads(capsys.readouterr().out)
+    assert out_gem["config_path"] == "~/.gemini/settings.json"
+    assert "gemini mcp add" in out_gem["cli_command"]
+
+    rc_cd = cli.main(["print-config", "--client", "claude-desktop"])
+    assert rc_cd == 0
     out = json.loads(capsys.readouterr().out)
     assert out["mcpServers"]["genular"]["command"] == "uvx"
 

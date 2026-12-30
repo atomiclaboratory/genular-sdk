@@ -2,7 +2,7 @@
 
 Official read-only **Model Context Protocol (MCP)** server for the **[Genular Human Single-Cell Reference Atlas](https://genular.atomic-lab.org)** powered by the **Cell Significance Index (CSI)**.
 
-Connect **Claude Desktop**, **Cursor**, **Claude Code**, **ChatGPT**, **VS Code**, or any MCP-compatible AI coding agent directly to Genular's calibrated human single-cell knowledgebase. Every tool is strictly read-only (`readOnlyHint=true`) and returns compact structured JSON, live release provenance, and clickable canonical `https://genular.atomic-lab.org/details-*` citations.
+Connect **Google Antigravity**, **Gemini CLI**, **Claude Desktop**, **Cursor**, **Claude Code**, **VS Code**, or any MCP-compatible AI coding agent directly to Genular's calibrated human single-cell knowledgebase. Every tool is strictly read-only (`readOnlyHint=true`) and returns compact structured JSON, live release provenance, and clickable canonical `https://genular.atomic-lab.org/details-*` citations.
 
 - **Web Platform:** <https://genular.atomic-lab.org>
 - **Interactive API Docs:** <https://genular.atomic-lab.org/api-docs/>
@@ -47,7 +47,37 @@ genular-mcp doctor
 
 ## Client Configuration
 
-Print a ready-to-paste config snippet at any time with `genular-mcp print-config --client claude-desktop` (add `--direct` if you installed via `pip` instead of `uvx`).
+Print a ready-to-paste config snippet at any time with `genular-mcp print-config --client antigravity --direct` (supports `antigravity`, `gemini-cli`, `claude-desktop`, `cursor`, and `claude-code`; omit `--direct` if launching via `uvx` after PyPI release).
+
+### Google Antigravity (`~/.gemini/config/mcp_config.json`)
+
+Add `genular` to your global Antigravity MCP config file `~/.gemini/config/mcp_config.json` (used across Antigravity CLI, App, and IDE):
+
+```json
+{
+  "mcpServers": {
+    "genular": {
+      "command": "genular-mcp",
+      "env": {
+        "GENULAR_API_KEY": "your_api_key_here"
+      }
+    }
+  }
+}
+```
+
+- **Tip (conda/venv environments):** If the Antigravity App or IDE does not inherit your shell `PATH`, replace `"genular-mcp"` with the full executable path shown by `which genular-mcp` (macOS/Linux) or `where genular-mcp` (Windows).
+- **Verify in Antigravity:** Run `/mcp` in Antigravity CLI, open **Plugins > Installed > MCP Servers** in Antigravity App, or click **... > MCP Servers** in the Antigravity IDE side panel.
+
+### Gemini CLI (`~/.gemini/settings.json`)
+
+Register with one command (or paste the same `"mcpServers"` block into `~/.gemini/settings.json` or `.gemini/settings.json`):
+
+```bash
+gemini mcp add genular -e GENULAR_API_KEY=your_api_key_here -- genular-mcp
+```
+
+Then run `/mcp` inside a Gemini CLI session to verify all 11 read-only Genular tools are connected. *(Note: consumer Gemini web chat does not run local `stdio` MCP servers directly; use Google Antigravity or Gemini CLI for local MCP tools.)*
 
 ### Claude Desktop (`claude_desktop_config.json`)
 
@@ -55,8 +85,7 @@ Print a ready-to-paste config snippet at any time with `genular-mcp print-config
 {
   "mcpServers": {
     "genular": {
-      "command": "uvx",
-      "args": ["genular-mcp"],
+      "command": "genular-mcp",
       "env": {
         "GENULAR_API_KEY": "your_api_key_here"
       }
