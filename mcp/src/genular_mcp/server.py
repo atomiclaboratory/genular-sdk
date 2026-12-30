@@ -155,7 +155,11 @@ def _trim_gate_candidate(obj: Any, *, base_url: str) -> dict[str, Any]:
             "symbol",
             "ncbi_gene_id",
             "indication_label",
+            "indication_cell_role",
             "target_coverage_pct",
+            "target_coverage_bounds_pct",
+            "coexpression_model",
+            "residual_single_arm_warning",
             "pan_organ_safety_pct",
             "post_rescue_safety_pct",
             "single_gene_safety_pct",
@@ -537,22 +541,40 @@ def check_organ_safety(
         if isinstance(organ_map_raw, dict):
             for org_id, entry in organ_map_raw.items():
                 if isinstance(entry, dict):
-                    organ_summary[str(org_id)] = pick_keys(
+                    trimmed_org = pick_keys(
                         entry,
                         [
                             "label",
-                            "risk_level",
+                            "short_label",
                             "status",
+                            "risk_pct",
+                            "risk_score",
+                            "n_high_hits",
+                            "n_hits",
+                            "protected",
+                            "clinical_risk_note",
+                            "paralog_warning",
+                            "anucleate_blood_liability",
+                            "risk_level",
                             "safety_pct",
                             "leak_pct",
-                            "max_csi",
-                            "max_prev_pct",
-                            "top_cell_id",
-                            "top_cell_name",
-                            "top_tissue_label",
-                            "protected",
                         ],
                     )
+                    if isinstance(entry.get("top_hit"), dict):
+                        trimmed_org["top_hit"] = pick_keys(
+                            entry["top_hit"],
+                            [
+                                "cell_id",
+                                "cell_name",
+                                "tissue_id",
+                                "tissue_label",
+                                "csi_score",
+                                "bio_prev_pct",
+                                "score",
+                                "hazard_driver",
+                            ],
+                        )
+                    organ_summary[str(org_id)] = trimmed_org
                 else:
                     organ_summary[str(org_id)] = sanitize_value(entry)
 
@@ -566,9 +588,11 @@ def check_organ_safety(
                     "tissue_label",
                     "organ_id",
                     "csi_score",
+                    "prevalence_target",
                     "prevalence_pct",
                     "risk_pct",
                     "confidence_class",
+                    "evidence_tier",
                 ],
             )
             for row in (csi_clean.get("top_healthy_liabilities") or [])[:10]
@@ -581,15 +605,19 @@ def check_organ_safety(
                 [
                     "cell_id",
                     "cell_name",
+                    "cell_role",
                     "tissue_id",
                     "tissue_label",
                     "disease_id",
                     "disease_label",
                     "csi_score",
+                    "prevalence_target",
                     "prevalence_pct",
+                    "confidence_class",
+                    "evidence_tier",
                 ],
             )
-            for row in (csi_clean.get("top_disease_indications") or [])[:6]
+            for row in (csi_clean.get("top_disease_indications") or [])[:8]
             if isinstance(row, dict)
         ]
 
@@ -678,6 +706,8 @@ def check_organ_safety(
                     "recommended_gate_type",
                     "recommended_expression",
                     "target_coverage_pct",
+                    "target_coverage_bounds_pct",
+                    "single_gene_coverage_pct",
                     "pan_organ_safety_pct",
                     "single_gene_safety_pct",
                     "rescue_safety_pct",
@@ -685,6 +715,7 @@ def check_organ_safety(
                     "n_protected_high_hits",
                     "n_suppressed_ghosts",
                     "compartment",
+                    "anucleate_blood_liability",
                     "summary_sentence",
                     "feasibility",
                 ],
@@ -696,6 +727,9 @@ def check_organ_safety(
             "top_healthy_liabilities": healthy_liabilities,
             "top_disease_indications": disease_indications,
             "hidden_low_csi_liabilities": sanitize_value((raw.get("hidden_low_csi_liabilities") or [])[:5]),
+            "anucleate_blood_liability": sanitize_value(raw.get("anucleate_blood_liability") or verdict.get("anucleate_blood_liability")),
+            "method_comparison": sanitize_value(raw.get("method_comparison") or {}),
+            "safety_model_caveats": sanitize_value(raw.get("safety_model_caveats") or {}),
             "paralog_safety": sanitize_value(raw.get("paralog_safety") or {}),
             "quota": sanitize_value(raw.get("quota") or {}),
         }
