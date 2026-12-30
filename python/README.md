@@ -36,6 +36,25 @@ Local disk caches are automatically partitioned by release digest and authentica
 
 ---
 
+## 3-Line Shareable Cohort Audit Report (Scanpy & Seurat CSV)
+
+```python
+import genular as gn
+
+markers = sc.get.rank_genes_groups_df(adata, group=None)  # or pass `adata` directly
+report = gn.audit(markers, title="COVID-19 PBMC Cohort", password="optional")
+print(report.url)       # -> https://genular.atomic-lab.org/audit/aud_...
+report.cohort_specific  # Cohort-specific (+ΔCSI) candidates
+report.replicated       # Replicated canonical anchors
+report.artifacts        # Flagged ribosomal, mitochondrial & ambient RNA confounders
+```
+
+CLI equivalent:
+
+```bash
+genular audit find_all_markers.csv --title "COVID-19 PBMC Cohort" --password "optional"
+```
+
 ## Quickstart
 
 ```python

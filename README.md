@@ -9,6 +9,36 @@ Official **Python**, **R**, and **Model Context Protocol (MCP)** client packages
 
 ---
 
+## 3-Line Shareable Cohort Audit Report (Scanpy & Seurat)
+
+Audit any Scanpy `rank_genes_groups` or Seurat `FindAllMarkers` table against Genular's calibrated **Cell Significance Index (CSI)** atlas and get an instant, optionally password-protected, printable/PDF web report separating **Replicated Canonical Anchors**, **Cohort-Specific (`+ΔCSI`) Programs**, and **Flagged Technical/Ambient Artifacts**:
+
+### Python (Scanpy / AnnData)
+```python
+import genular as gn
+
+markers = sc.get.rank_genes_groups_df(adata, group=None)  # or pass `adata` directly
+report = gn.audit(markers, title="COVID-19 PBMC Cohort", password="optional-password")
+print(report.url)  # -> https://genular.atomic-lab.org/audit/aud_...
+```
+
+### R (Seurat / SingleCellExperiment)
+```r
+library(genular)
+markers <- Seurat::FindAllMarkers(seurat_obj, only.pos = TRUE)  # or pass `seurat_obj` directly
+report <- genular::audit(markers, title = "COVID-19 PBMC Cohort", password = "optional-password")
+report$url  # -> https://genular.atomic-lab.org/audit/aud_...
+```
+
+### CLI
+```bash
+genular audit find_all_markers.csv --title "COVID-19 PBMC Cohort" --password "optional-password"
+```
+
+Pass `donor_key="donor_id"` (Python) or `donor_col = "donor_id"` (R) on an `AnnData` / `Seurat` object to also compute local donor-weighted CP10K pseudobulks and attach exact donor-replicated `±ΔCSI` (zero raw cells uploaded). Default link expiration is `90d` (configurable: `7d`, `30d`, `90d`, `365d`, or `never`), and owners can revoke any link immediately via `report.revoke()` / `revoke_audit_report(report)`.
+
+---
+
 ## Why the Cell Significance Index (CSI)?
 
 Raw single-cell expression atlases conflate transcript abundance with biological significance, letting ubiquitous housekeeping genes, ambient RNA contamination, and cell-level pseudoreplication obscure true cellular identity.

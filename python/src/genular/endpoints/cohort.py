@@ -11,7 +11,7 @@ import pandas as pd
 
 from .._http import SyncTransport
 from ..exceptions import GenularError, GenularValidationError
-from ..models import CohortJobHandle, CohortQuotaStatus, attach_provenance
+from ..models import AuditReport, CohortJobHandle, CohortQuotaStatus, ReleaseProvenance, attach_provenance
 
 
 class CohortEndpoint:
@@ -442,3 +442,206 @@ class CohortEndpoint:
         df.attrs["genular_cluster_summaries"] = res.get("cluster_summaries") or []
         df.attrs["genular_job_id"] = handle.job_id
         return attach_provenance(df, res, endpoint="/api/v1/csi2/jobs")
+
+    # -------------------------------------------------------------------------
+    # Shareable Cohort Audit Reports (/api/v1/csi2/reports -> /audit/<slug>)
+    # -------------------------------------------------------------------------
+    def create_report(
+        self,
+        job_id: str,
+        *,
+        title: str | None = None,
+        password: str | None = None,
+        expires_in: str = "90d",
+        notes: str | None = None,
+        delta_csi_job_id: str | None = None,
+        source_tool: str = "sdk",
+        input_stats: dict[str, Any] | None = None,
+        shred_source_job: bool = True,
+        passphrase: str | None = None,
+    ) -> dict[str, Any]:
+        """Publish an immutable shareable report URL (`/audit/<slug>`) from a completed job."""
+        jid = str(job_id or "").strip()
+        if not jid:
+            raise GenularValidationError("job_id is required to publish a shareable report.")
+        body: dict[str, Any] = {
+            "job_id": jid,
+            "expires_in": str(expires_in or "90d").strip().lower(),
+            "source_tool": str(source_tool or "sdk").strip(),
+            "shred_source_job": bool(shred_source_job),
+        }
+        if title:
+            body["title"] = str(title).strip()
+        if password and str(password).strip():
+            body["password"] = str(password).strip()
+        if notes:
+            body["notes"] = str(notes).strip()
+        if delta_csi_job_id:
+            body["delta_csi_job_id"] = str(delta_csi_job_id).strip()
+        if input_stats:
+            body["input_stats"] = dict(input_stats)
+
+        headers = {"X-CSI-Passphrase": passphrase.strip()} if passphrase and passphrase.strip() else None
+        return self._t.request_json(
+            "POST",
+            "/api/v1/csi2/reports",
+            json_body=body,
+            headers=headers,
+            use_cache=False,
+        )
+
+    def list_reports(self, *, limit: int = 50) -> list[dict[str, Any]]:
+        """List active shareable audit reports created by the active API key / account."""
+        data = self._t.request_json(
+            "GET",
+            "/api/v1/csi2/reports",
+            params={"limit": max(1, min(100, int(limit)))},
+            use_cache=False,
+        )
+        return list(data.get("reports") or []) if isinstance(data, dict) else []
+
+    def get_report(self, slug: str, *, password: str | None = None) -> dict[str, Any]:
+        """Retrieve a shareable audit report by slug (passing `X-Audit-Password` if protected)."""
+        s = str(slug or "").strip()
+        if not s:
+            raise GenularValidationError("Report slug is required.")
+        headers = {"X-Audit-Password": password.strip()} if password and password.strip() else None
+        return self._t.request_json(
+            "GET",
+            f"/api/v1/csi2/reports/{s}",
+            headers=headers,
+            use_cache=False,
+        )
+
+    def delete_report(self, slug: str) -> dict[str, Any]:
+        """Revoke and purge a shareable audit report owned by the active account."""
+        s = str(slug or "").strip()
+        if not s:
+            raise GenularValidationError("Report slug is required.")
+        return self._t.request_json("DELETE", f"/api/v1/csi2/reports/{s}", use_cache=False)
+
+    def audit(
+        self,
+        markers_or_adata: Any,
+        *,
+        title: str | None = None,
+        password: str | None = None,
+        expires_in: str = "90d",
+        context: str = "overall",
+        baseline: str = "primary",
+        gene_set: str = "all",
+        groupby: str = "leiden",
+        donor_key: str | None = None,
+        pseudobulk: pd.DataFrame | None = None,
+        rank_genes_key: str = "rank_genes_groups",
+        min_log2fc: float = 0.25,
+        max_padj: float = 0.05,
+        top_n_per_cluster: int = 100,
+        cluster_cell_map: dict[str, str] | None = None,
+        notes: str | None = None,
+        share: bool = True,
+        shred_source_job: bool = True,
+        open_browser: bool = False,
+    ) -> AuditReport:
+        """Audit Scanpy `rank_genes_groups`, Seurat `FindAllMarkers`, or `AnnData` against Genular CSI and return a shareable report URL."""
+        from ..tl import extract_adata_donor_pseudobulk, prepare_markers_for_audit
+        from ..version import __version__
+
+        norm_df, source_tool, input_stats = prepare_markers_for_audit(
+            markers_or_adata,
+            groupby=groupby,
+            rank_genes_key=rank_genes_key,
+            min_log2fc=min_log2fc,
+            max_padj=max_padj,
+            top_n_per_cluster=top_n_per_cluster,
+        )
+        input_stats["sdk_version"] = __version__
+
+        handle = self.submit_job(
+            "marker_audit",
+            data=norm_df,
+            title=title,
+            context=context,
+            baseline=baseline,
+            gene_set=gene_set,
+            cluster_cell_map=cluster_cell_map,
+            retention_ttl="1h" if (share and shred_source_job) else "24h",
+        )
+        completed = self.wait_for_job(handle.job_id, shred_after_fetch=False)
+        res = completed.get("result") or {}
+
+        donor_job_id: str | None = None
+        donor_shifts_df: pd.DataFrame | None = None
+        pb_df = pseudobulk
+        if pb_df is None and donor_key and hasattr(markers_or_adata, "obs") and hasattr(markers_or_adata, "var_names"):
+            pb_df = extract_adata_donor_pseudobulk(markers_or_adata, donor_key=donor_key, groupby=groupby)
+
+        if pb_df is not None and isinstance(pb_df, pd.DataFrame) and not pb_df.empty:
+            donor_handle = self.submit_job(
+                "cohort_csi_scorer",
+                data=pb_df,
+                title=f"{title or 'Cohort'} (Donor ΔCSI)",
+                context=context,
+                baseline=baseline,
+                gene_set=gene_set,
+                cluster_cell_map=cluster_cell_map,
+                retention_ttl="1h" if (share and shred_source_job) else "24h",
+            )
+            donor_done = self.wait_for_job(donor_handle.job_id, shred_after_fetch=False)
+            donor_res = donor_done.get("result") or {}
+            donor_job_id = donor_handle.job_id
+            donor_shifts_df = pd.DataFrame(donor_res.get("comparisons") or [])
+
+        report_meta: dict[str, Any] = {}
+        if share:
+            report_meta = self.create_report(
+                handle.job_id,
+                title=title,
+                password=password,
+                expires_in=expires_in,
+                notes=notes,
+                delta_csi_job_id=donor_job_id,
+                source_tool=source_tool,
+                input_stats=input_stats,
+                shred_source_job=shred_source_job,
+            )
+        elif shred_source_job:
+            try:
+                self.shred_job(handle.job_id)
+                if donor_job_id:
+                    self.shred_job(donor_job_id)
+            except Exception:
+                pass
+
+        df = pd.DataFrame(res.get("audited_markers") or [])
+        clusters_df = pd.DataFrame(res.get("cluster_summaries") or [])
+        attach_provenance(df, res, endpoint="/api/v1/csi2/reports")
+        prov = ReleaseProvenance.from_api_payload(report_meta or res)
+
+        report = AuditReport(
+            url=str(report_meta.get("url") or report_meta.get("share_url") or ""),
+            slug=str(report_meta.get("slug") or ""),
+            title=str(report_meta.get("title") or title or "Cohort Marker Audit Report"),
+            password_protected=bool(report_meta.get("is_password_protected", bool(password))),
+            retention=str(report_meta.get("retention") or expires_in),
+            created_at=report_meta.get("created_at"),
+            expires_at=report_meta.get("expires_at"),
+            delta_csi_mode=str(
+                report_meta.get("delta_csi_mode")
+                or ("donor_replicated" if donor_shifts_df is not None else "de_estimated")
+            ),
+            context=context,
+            df=df,
+            clusters=clusters_df,
+            donor_shifts=donor_shifts_df,
+            summary=dict(report_meta.get("summary") or res.get("summary") or {}),
+            provenance=prov,
+            intelligence=res.get("intelligence") if isinstance(res.get("intelligence"), dict) else None,
+            job_id=handle.job_id,
+            raw=res,
+            _cohort_endpoint=self,
+        )
+
+        if open_browser and report.url:
+            report.open()
+        return report

@@ -758,3 +758,176 @@ def harmonize_adata_var(
         "mapping_table": harm_df,
     }
     return out_adata
+
+
+_AUDIT_COL_ALIASES: dict[str, tuple[str, ...]] = {
+    "cluster": (
+        "cluster", "clusters", "group", "groups", "cell_type", "cell_label",
+        "celltype", "leiden", "louvain", "ident", "seurat_clusters",
+    ),
+    "gene": (
+        "gene", "genes", "names", "symbol", "gene_symbol", "feature",
+        "gene_name", "hgnc_symbol", "gene_id",
+    ),
+    "log2fc": (
+        "avg_log2fc", "logfoldchanges", "log2fc", "avg_logfc", "log2_fold_change",
+        "logfc", "lfc", "scores", "score",
+    ),
+    "pval_adj": (
+        "p_val_adj", "pvals_adj", "pval_adj", "padj", "fdr", "q", "q_val",
+        "qval", "adj_p_val", "p_val", "pvals",
+    ),
+    "pct_in": ("pct.1", "pct_in", "pct_1", "pct_nz_group", "prevalence_target"),
+    "pct_out": ("pct.2", "pct_out", "pct_2", "pct_nz_reference", "prevalence_baseline"),
+}
+
+
+def prepare_markers_for_audit(
+    markers_or_adata: Any,
+    *,
+    groupby: str = "leiden",
+    rank_genes_key: str = "rank_genes_groups",
+    min_log2fc: float = 0.25,
+    max_padj: float = 0.05,
+    top_n_per_cluster: int = 100,
+) -> tuple[pd.DataFrame, str, dict[str, Any]]:
+    """Normalize a Scanpy `rank_genes_groups` DataFrame, Seurat `FindAllMarkers` table, `AnnData`, or file into a clean positive marker table.
+
+    Filters out downregulated or non-significant rows locally and caps to `top_n_per_cluster`
+    so large whole-transcriptome DE tables stay compact without uploading raw cells.
+    """
+    source_tool = "dataframe"
+    raw_df: pd.DataFrame
+
+    if hasattr(markers_or_adata, "obs") and hasattr(markers_or_adata, "var_names"):
+        source_tool = "anndata"
+        raw_df = extract_adata_markers_table(
+            markers_or_adata,
+            groupby=groupby,
+            top_n=max(int(top_n_per_cluster), 150),
+            rank_genes_key=rank_genes_key,
+        )
+    elif isinstance(markers_or_adata, (str, Path)):
+        p = Path(markers_or_adata).expanduser()
+        if not p.is_file():
+            raise GenularValidationError(f"Marker table file not found: {p}")
+        ext = p.suffix.lower()
+        if ext in {".tsv", ".txt"}:
+            raw_df = pd.read_csv(p, sep="\t", comment="#")
+        elif ext in {".parquet", ".pq"}:
+            raw_df = pd.read_parquet(p)
+        else:
+            raw_df = pd.read_csv(p, comment="#")
+        source_tool = "cli"
+    elif isinstance(markers_or_adata, pd.DataFrame):
+        raw_df = markers_or_adata.copy()
+        cols_l = {str(c).strip().lower() for c in raw_df.columns}
+        if {"group", "names"}.issubset(cols_l) or "logfoldchanges" in cols_l or "pvals_adj" in cols_l:
+            source_tool = "scanpy"
+        elif {"cluster", "gene", "avg_log2fc"}.issubset(cols_l) or "p_val_adj" in cols_l or "pct.1" in cols_l:
+            source_tool = "seurat"
+    elif isinstance(markers_or_adata, dict):
+        rows = []
+        for cl_name, genes in markers_or_adata.items():
+            for idx, g in enumerate(list(genes)[: int(top_n_per_cluster)], start=1):
+                sym = str(g).strip()
+                if sym:
+                    rows.append({
+                        "cluster": str(cl_name),
+                        "gene": sym,
+                        "log2fc": round(max(0.5, 3.2 - 0.04 * idx), 4),
+                        "pval_adj": 1e-4,
+                    })
+        raw_df = pd.DataFrame(rows)
+        source_tool = "dict"
+    elif isinstance(markers_or_adata, list):
+        raw_df = pd.DataFrame(markers_or_adata)
+    else:
+        raise GenularValidationError(
+            "Input must be a Scanpy rank_genes_groups DataFrame, Seurat FindAllMarkers DataFrame, "
+            "AnnData object, dict of cluster marker lists, or path to CSV/TSV/Parquet."
+        )
+
+    if raw_df.empty:
+        raise GenularValidationError("Input marker table is empty.")
+
+    # Preserve gene symbols when stored as the DataFrame index (common in Seurat FindMarkers)
+    lower_map = {str(c).strip().lower(): c for c in raw_df.columns}
+    def _pick(key: str) -> str | None:
+        for alias in _AUDIT_COL_ALIASES[key]:
+            if alias in lower_map:
+                return lower_map[alias]
+        return None
+
+    c_gene = _pick("gene")
+    if c_gene is None and raw_df.index.dtype == object and not isinstance(raw_df.index, pd.RangeIndex):
+        raw_df = raw_df.reset_index()
+        raw_df = raw_df.rename(columns={raw_df.columns[0]: "gene"})
+        lower_map = {str(c).strip().lower(): c for c in raw_df.columns}
+        c_gene = _pick("gene")
+
+    if c_gene is None:
+        raise GenularValidationError(
+            f"Could not locate a gene symbol column ('gene', 'names', 'symbol'). Found: {list(raw_df.columns)[:12]}"
+        )
+
+    c_cluster = _pick("cluster")
+    c_lfc = _pick("log2fc")
+    c_padj = _pick("pval_adj")
+    c_pct1 = _pick("pct_in")
+    c_pct2 = _pick("pct_out")
+
+    n_raw_rows = int(len(raw_df))
+    norm = pd.DataFrame()
+    norm["cluster"] = raw_df[c_cluster].astype(str).str.strip() if c_cluster else "Cluster_0"
+    norm["gene"] = raw_df[c_gene].astype(str).str.strip()
+    norm = norm[(norm["gene"] != "") & (norm["gene"].str.lower() != "nan")].copy()
+
+    if c_lfc:
+        lfc_vals = pd.to_numeric(raw_df.loc[norm.index, c_lfc], errors="coerce")
+        if str(c_lfc).strip().lower() in {"score", "scores"}:
+            # Convert z-score fallback cleanly when logfoldchanges was omitted
+            lfc_vals = (lfc_vals / 4.0).clip(lower=-10.0, upper=10.0)
+        norm["log2fc"] = lfc_vals.fillna(1.0)
+    else:
+        norm["log2fc"] = 1.5
+
+    if c_padj:
+        norm["pval_adj"] = pd.to_numeric(raw_df.loc[norm.index, c_padj], errors="coerce").fillna(0.01)
+    else:
+        norm["pval_adj"] = 0.001
+
+    if c_pct1:
+        norm["pct_in"] = pd.to_numeric(raw_df.loc[norm.index, c_pct1], errors="coerce")
+    if c_pct2:
+        norm["pct_out"] = pd.to_numeric(raw_df.loc[norm.index, c_pct2], errors="coerce")
+
+    # Keep positive enriched markers; fall back cleanly if user supplied an already-curated table
+    pos_mask = norm["log2fc"] >= float(min_log2fc)
+    if pos_mask.any():
+        norm = norm[pos_mask].copy()
+    if c_padj and max_padj is not None:
+        sig_mask = norm["pval_adj"] <= float(max_padj)
+        if sig_mask.any():
+            norm = norm[sig_mask].copy()
+
+    # Deduplicate (cluster, gene) keeping strongest log2fc, then cap top_n per cluster
+    norm = norm.sort_values(["cluster", "log2fc", "pval_adj"], ascending=[True, False, True])
+    norm = norm.drop_duplicates(subset=["cluster", "gene"], keep="first")
+    cap = max(5, min(250, int(top_n_per_cluster)))
+    norm = norm.groupby("cluster", sort=False, group_keys=False).head(cap).reset_index(drop=True)
+
+    if norm.empty:
+        raise GenularValidationError(
+            "No positive markers remained after filtering. Lower `min_log2fc` or `max_padj` and retry."
+        )
+
+    input_stats = {
+        "n_raw_rows": n_raw_rows,
+        "n_filtered_rows": int(len(norm)),
+        "min_log2fc": float(min_log2fc),
+        "max_padj": float(max_padj),
+        "top_n_per_cluster": cap,
+        "sdk_language": "python",
+    }
+    return norm, source_tool, input_stats

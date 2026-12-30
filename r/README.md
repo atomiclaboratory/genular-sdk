@@ -35,6 +35,18 @@ Local RDS disk caches are partitioned by release digest and authentication scope
 
 ---
 
+## 3-Line Shareable Cohort Audit Report (Seurat & SCE)
+
+```r
+library(genular)
+markers <- Seurat::FindAllMarkers(seurat_obj, only.pos = TRUE)  # or pass `seurat_obj` directly
+report <- genular::audit(markers, title = "COVID-19 PBMC Cohort", password = "optional")
+report$url              # -> https://genular.atomic-lab.org/audit/aud_...
+report$cohort_specific  # Cohort-specific (+Delta-CSI) candidates
+report$replicated       # Replicated canonical anchors
+report$artifacts        # Flagged ribosomal, mitochondrial & ambient RNA confounders
+```
+
 ## Quickstart Across Key Bioinformatics Workflows
 
 ```r

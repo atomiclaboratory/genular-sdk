@@ -463,6 +463,54 @@ def cohort_shred(
         console.print(f"[green]Shredded:[/green] {res.get('job_id')} at {res.get('shredded_at')}")
 
 
+@app.command("audit")
+def cmd_audit(
+    file_path: str = typer.Argument(..., help="Path to Scanpy rank_genes_groups or Seurat FindAllMarkers CSV/TSV/Parquet file"),
+    title: str | None = typer.Option(None, "--title", "-t", help="Report title shown on the shareable web report"),
+    password: str | None = typer.Option(None, "--password", "-p", help="Optional password protecting the shareable link"),
+    expires: str = typer.Option("90d", "--expires", help="Link expiration: 7d, 30d, 90d (default), 365d, or never"),
+    context: str = typer.Option("overall", "--context", "-c", help="Reference CSI context (default: overall)"),
+    min_log2fc: float = typer.Option(0.25, "--min-log2fc", help="Minimum positive log2 fold change retained"),
+    max_padj: float = typer.Option(0.05, "--max-padj", help="Maximum adjusted p-value retained"),
+    top_n: int = typer.Option(100, "--top-n", help="Max top markers per cluster"),
+    no_share: bool = typer.Option(False, "--no-share", help="Run marker audit locally without creating a web report URL"),
+    open_browser: bool = typer.Option(False, "--open", help="Open the shareable report URL in your browser"),
+    as_json: bool = typer.Option(False, "--json", help="Emit JSON summary"),
+    base_url: str | None = typer.Option(None, "--base-url"),
+) -> None:
+    """Audit a Scanpy or Seurat marker table against Genular CSI and publish a shareable report URL."""
+    with _make_client(base_url=base_url) as client:
+        rep = client.cohort.audit(
+            file_path,
+            title=title,
+            password=password,
+            expires_in=expires,
+            context=context,
+            min_log2fc=min_log2fc,
+            max_padj=max_padj,
+            top_n_per_cluster=top_n,
+            share=not no_share,
+            open_browser=open_browser,
+        )
+        if as_json:
+            console.print_json(
+                json.dumps(
+                    {
+                        "url": rep.url,
+                        "slug": rep.slug,
+                        "title": rep.title,
+                        "password_protected": rep.password_protected,
+                        "retention": rep.retention,
+                        "delta_csi_mode": rep.delta_csi_mode,
+                        "summary": rep.summary,
+                    },
+                    default=str,
+                )
+            )
+            return
+        console.print(Panel.fit(str(rep), title="Genular Cohort Audit Report", border_style="green"))
+
+
 @app.command("restore")
 def cmd_restore(
     disease_id: str = typer.Argument(..., help="Disease Ontology ID (e.g. MONDO0005812 for influenza)"),

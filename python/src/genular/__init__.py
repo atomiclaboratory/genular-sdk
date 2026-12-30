@@ -20,6 +20,7 @@ from .exceptions import (
 )
 from .models import (
     ApiKeyStatus,
+    AuditReport,
     CohortJobHandle,
     CohortQuotaStatus,
     ContextualNetworkResult,
@@ -126,10 +127,79 @@ def query_expression_dotplot(genes: list[str] | str, **kwargs: Any) -> pd.DataFr
     return get_client().expression.dotplot(genes, **kwargs)
 
 
+def audit(
+    markers_or_adata: Any,
+    *,
+    title: str | None = None,
+    password: str | None = None,
+    expires_in: str = "90d",
+    context: str = "overall",
+    baseline: str = "primary",
+    gene_set: str = "all",
+    groupby: str = "leiden",
+    donor_key: str | None = None,
+    pseudobulk: pd.DataFrame | None = None,
+    rank_genes_key: str = "rank_genes_groups",
+    min_log2fc: float = 0.25,
+    max_padj: float = 0.05,
+    top_n_per_cluster: int = 100,
+    cluster_cell_map: dict[str, str] | None = None,
+    notes: str | None = None,
+    share: bool = True,
+    shred_source_job: bool = True,
+    open_browser: bool = False,
+    client: GenularClient | None = None,
+) -> AuditReport:
+    """Audit Scanpy `rank_genes_groups`, Seurat `FindAllMarkers`, or `AnnData` against the Cell Significance Index (CSI) atlas and return a shareable report URL.
+
+    Example:
+        ```python
+        import genular as gn
+
+        markers = sc.get.rank_genes_groups_df(adata, group=None)
+        report = gn.audit(markers, title="COVID-19 PBMC Cohort", password="optional")
+        print(report.url)
+        ```
+    """
+    cl = client or get_client()
+    return cl.cohort.audit(
+        markers_or_adata,
+        title=title,
+        password=password,
+        expires_in=expires_in,
+        context=context,
+        baseline=baseline,
+        gene_set=gene_set,
+        groupby=groupby,
+        donor_key=donor_key,
+        pseudobulk=pseudobulk,
+        rank_genes_key=rank_genes_key,
+        min_log2fc=min_log2fc,
+        max_padj=max_padj,
+        top_n_per_cluster=top_n_per_cluster,
+        cluster_cell_map=cluster_cell_map,
+        notes=notes,
+        share=share,
+        shred_source_job=shred_source_job,
+        open_browser=open_browser,
+    )
+
+
+def list_audit_reports(*, limit: int = 50, client: GenularClient | None = None) -> list[dict[str, Any]]:
+    """List shareable Cohort Audit Reports owned by the active API key."""
+    return (client or get_client()).cohort.list_reports(limit=limit)
+
+
+def delete_audit_report(slug: str, *, client: GenularClient | None = None) -> dict[str, Any]:
+    """Revoke and purge a shareable Cohort Audit Report owned by the active API key."""
+    return (client or get_client()).cohort.delete_report(slug)
+
+
 __all__ = [
     "__version__",
     "ApiKeyStatus",
     "AsyncGenularClient",
+    "AuditReport",
     "CohortJobHandle",
     "CohortQuotaStatus",
     "ContextualNetworkResult",
@@ -143,15 +213,18 @@ __all__ = [
     "GenularServerError",
     "GenularValidationError",
     "ReleaseProvenance",
+    "audit",
     "audit_gene_safety",
     "compile_address",
     "compute_state_restoration",
     "configure",
+    "delete_audit_report",
     "get_cell_associations",
     "get_client",
     "get_disease_associations",
     "get_gene_associations",
     "get_pathway_associations",
+    "list_audit_reports",
     "mask_api_key",
     "pl",
     "query_expression_dotplot",
