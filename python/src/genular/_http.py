@@ -138,9 +138,23 @@ def _raise_for_status(resp: httpx.Response, path: str) -> None:
 class SyncTransport:
     """Synchronous HTTP transport with rate-limit telemetry, retries, and release-bound disk cache."""
 
-    def __init__(self, config: GenularConfig, *, client_interface: str = "sdk") -> None:
+    def __init__(
+        self,
+        config: GenularConfig,
+        *,
+        client_interface: str = "sdk",
+        user_agent: str | None = None,
+        extra_headers: dict[str, str] | None = None,
+    ) -> None:
         self.config = config
-        self.user_agent = build_user_agent(client_interface)
+        self.user_agent = (
+            user_agent.strip() if isinstance(user_agent, str) and user_agent.strip() else build_user_agent(client_interface)
+        )
+        self._extra_headers: dict[str, str] = {
+            str(k): str(v)
+            for k, v in (extra_headers or {}).items()
+            if str(k).strip() and str(v).strip()
+        }
         self.cache = ReleaseBoundCache()
         self._release_tag: str | None = None
         self.last_rate_limit: dict[str, int] = {}
@@ -159,6 +173,8 @@ class SyncTransport:
             "User-Agent": self.user_agent,
             "Accept": "application/json",
         }
+        if self._extra_headers:
+            hdrs.update(self._extra_headers)
         if self.config.api_key:
             hdrs["X-API-Key"] = self.config.api_key
         if extra:

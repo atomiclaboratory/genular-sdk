@@ -10,6 +10,20 @@
     "source": "github",
     "subfolder": "mcp"
   },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://genular.atomic-lab.org/mcp",
+      "headers": [
+        {
+          "name": "X-API-Key",
+          "description": "Optional personal Genular REST API key for higher rate limits and full multi-omic workflows (free for academic researchers at https://genular.atomic-lab.org/register?src=genular-mcp). Omit for anonymous free-tier access.",
+          "isRequired": false,
+          "isSecret": true
+        }
+      ]
+    }
+  ],
   "packages": [
     {
       "registryType": "pypi",

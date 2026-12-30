@@ -54,6 +54,8 @@ class GenularClient:
         auto_pace_rate_limit: bool | None = None,
         verify_ssl: bool | None = None,
         client_interface: str = "sdk",
+        user_agent: str | None = None,
+        extra_headers: dict[str, str] | None = None,
     ) -> None:
         self.config = GenularConfig.resolve(
             api_key=api_key,
@@ -65,7 +67,12 @@ class GenularClient:
             auto_pace_rate_limit=auto_pace_rate_limit,
             verify_ssl=verify_ssl,
         )
-        self._transport = SyncTransport(self.config, client_interface=client_interface)
+        self._transport = SyncTransport(
+            self.config,
+            client_interface=client_interface,
+            user_agent=user_agent,
+            extra_headers=extra_headers,
+        )
 
         # Domain namespaces
         self.system = SystemEndpoint(self._transport)

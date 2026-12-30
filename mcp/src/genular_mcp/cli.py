@@ -15,8 +15,65 @@ from .server import _MCP_V2, mcp
 from .version import __version__
 
 
-def _build_client_config(client_name: str, *, use_uvx: bool = True) -> dict[str, Any]:
+HOSTED_MCP_URL = "https://genular.atomic-lab.org/mcp"
+
+
+def _build_client_config(
+    client_name: str,
+    *,
+    use_uvx: bool = True,
+    transport: str = "stdio",
+) -> dict[str, Any]:
     """Generate a ready-to-paste MCP client configuration snippet."""
+    if transport == "http":
+        http_entry: dict[str, Any] = {
+            "url": HOSTED_MCP_URL,
+            "headers": {
+                "X-API-Key": "${GENULAR_API_KEY}",
+            },
+        }
+        if client_name == "claude-code":
+            return {
+                "endpoint_url": HOSTED_MCP_URL,
+                "cli_command": (
+                    f'claude mcp add --transport http genular {HOSTED_MCP_URL} '
+                    '--header "X-API-Key: your_api_key_here"'
+                ),
+                "anonymous_cli_command": f"claude mcp add --transport http genular {HOSTED_MCP_URL}",
+                "mcpServers": {"genular": http_entry},
+            }
+        if client_name == "gemini-cli":
+            return {
+                "config_path": "~/.gemini/settings.json",
+                "endpoint_url": HOSTED_MCP_URL,
+                "cli_command": (
+                    f'gemini mcp add --transport http genular {HOSTED_MCP_URL} '
+                    '--header "X-API-Key: your_api_key_here"'
+                ),
+                "mcpServers": {
+                    "genular": {
+                        "httpUrl": HOSTED_MCP_URL,
+                        "headers": {"X-API-Key": "${GENULAR_API_KEY}"},
+                    }
+                },
+            }
+        if client_name == "antigravity":
+            return {
+                "config_path": "~/.gemini/config/mcp_config.json",
+                "endpoint_url": HOSTED_MCP_URL,
+                "mcpServers": {"genular": http_entry},
+            }
+        if client_name == "claude-desktop":
+            return {
+                "endpoint_url": HOSTED_MCP_URL,
+                "note": (
+                    "Claude.ai web custom connectors accept the hosted URL directly for anonymous access. "
+                    "For authenticated local Claude Desktop usage, run `genular-mcp print-config --client claude-desktop --transport stdio`."
+                ),
+                "mcpServers": {"genular": http_entry},
+            }
+        return {"endpoint_url": HOSTED_MCP_URL, "mcpServers": {"genular": http_entry}}
+
     if use_uvx:
         entry: dict[str, Any] = {
             "command": "uvx",
@@ -139,9 +196,15 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Target MCP host client (default: antigravity).",
     )
     cfg_parser.add_argument(
+        "--transport",
+        choices=["stdio", "http"],
+        default="stdio",
+        help="Emit local stdio config or Hosted Streamable HTTP config (default: stdio).",
+    )
+    cfg_parser.add_argument(
         "--direct",
         action="store_true",
-        help="Use installed `genular-mcp` binary instead of `uvx genular-mcp`.",
+        help="Use installed `genular-mcp` binary instead of `uvx genular-mcp` (stdio only).",
     )
     return parser
 
@@ -155,17 +218,20 @@ def main(argv: list[str] | None = None) -> int:
         return _run_doctor()
 
     if args.command == "print-config":
-        snippet = _build_client_config(args.client, use_uvx=not args.direct)
+        snippet = _build_client_config(
+            args.client,
+            use_uvx=not args.direct,
+            transport=args.transport,
+        )
         print(json.dumps(snippet, indent=2))
         return 0
 
     if args.transport == "streamable-http":
-        if _MCP_V2:
-            mcp.run(transport="streamable-http", host=args.host, port=args.port)
-        else:  # pragma: no cover - mcp 1.x fallback
-            mcp.settings.host = args.host
-            mcp.settings.port = args.port
-            mcp.run(transport="streamable-http")
+        import uvicorn
+
+        from .http_app import create_http_app
+
+        uvicorn.run(create_http_app(), host=args.host, port=args.port, log_level="warning")
     else:
         # Never write non-JSON-RPC logs or banners to stdout in stdio mode.
         mcp.run(transport="stdio")

@@ -27,7 +27,7 @@ from .citations import (
     register_url,
     tissue_url,
 )
-from .client_factory import get_auth_context, get_mcp_client
+from .client_factory import get_auth_context, get_mcp_client, get_public_base_url
 from .formatting import df_to_records, format_tool_error, pick_keys, sanitize_value
 from .version import __version__
 
@@ -239,10 +239,14 @@ def genular_status_and_quota() -> dict[str, Any]:
         if not auth["authenticated"]:
             reg = register_url("genular-mcp", base_url=base)
             citations.append(make_citation("Register for Free Academic API Key", reg, "registration"))
+            if auth.get("transport") == "streamable-http":
+                auth_hint = "and pass it in the X-API-Key or Authorization: Bearer request header."
+            else:
+                auth_hint = "and set GENULAR_API_KEY in your MCP client config."
             auth_note = (
                 f"Running in anonymous free-tier mode. For higher rate limits, unlimited Target Search queries, "
                 f"and full multi-omic triage/restoration workflows, register for a free API key at {reg} "
-                f"and set GENULAR_API_KEY in your MCP client config."
+                f"{auth_hint}"
             )
 
         rel_id = prov.get("release_id") or rel.get("release_id") or "active"
@@ -285,7 +289,7 @@ def search_gene_csi(
     CSI score, FDR q, Cliff's delta, prevalence, and replication class (A to D) with clickable links.
     """
     client = get_mcp_client()
-    base = client.config.base_url
+    base = get_public_base_url(client)
     try:
         resolved = client.genes.resolve_gene(gene)
         entrez_id = int(resolved.get("ncbi_gene_id") or 0)
@@ -404,7 +408,7 @@ def get_cell_markers(
     (e.g. 'CD8-positive, alpha-beta T cell', 'B cell'). Direction can be 'top', 'bottom', or 'both'.
     """
     client = get_mcp_client()
-    base = client.config.base_url
+    base = get_public_base_url(client)
     try:
         dir_clean = str(direction or "top").strip().lower()
         if dir_clean not in {"top", "bottom", "both"}:
@@ -518,7 +522,7 @@ def check_organ_safety(
     (e.g. 'lung_respiratory', 'brain_cns', 'heart_cardiovascular', 'liver_hepatobiliary', 'kidney_renal').
     """
     client = get_mcp_client()
-    base = client.config.base_url
+    base = get_public_base_url(client)
     try:
         raw = client.address.audit_gene_safety(gene, protected_organs=protected_organs)
         prov = extract_release_provenance(raw)
@@ -731,7 +735,7 @@ def design_surface_logic_gate(
     CAR-T/ADC logic gates or `mode='panel'` for surface-verified antibody panels.
     """
     client = get_mcp_client()
-    base = client.config.base_url
+    base = get_public_base_url(client)
     try:
         mode_clean = str(mode or "therapeutic").strip().lower()
         if mode_clean not in {"therapeutic", "panel"}:
@@ -875,7 +879,7 @@ def audit_marker_list(
     (12-organ safety, clinical drugs, ClinGen/ClinVar, and FDR-ranked cell convergence).
     """
     client = get_mcp_client()
-    base = client.config.base_url
+    base = get_public_base_url(client)
     try:
         clean = [str(g).strip() for g in (genes or []) if str(g).strip()]
         if not clean:
@@ -1084,7 +1088,7 @@ def get_drug_single_cell_profile(
     or negative log molar `pC`, requiring a free GENULAR_API_KEY).
     """
     client = get_mcp_client()
-    base = client.config.base_url
+    base = get_public_base_url(client)
     try:
         raw_input = str(drug or "").strip()
         if not raw_input:
@@ -1243,7 +1247,7 @@ def find_disease_restoration_drugs(
     'influenza'). Optionally filters by `tissue_id` (UBERON ID) and `cell_id` (Cell Ontology ID).
     """
     client = get_mcp_client()
-    base = client.config.base_url
+    base = get_public_base_url(client)
     try:
         raw_input = str(disease or "").strip()
         if not raw_input:
@@ -1398,7 +1402,7 @@ def compare_cell_contexts(
     'UBERON0000178|PATO0000461' vs 'UBERON0000178|MONDO0100096').
     """
     client = get_mcp_client()
-    base = client.config.base_url
+    base = get_public_base_url(client)
     try:
         cid = normalize_cell_slug(client.cells.resolve_cell_id(cell))
         c_url = cell_url(cid, base_url=base)
@@ -1524,7 +1528,7 @@ def search_pathway_csi(
     - `query` (text search, e.g. 'interferon signaling') to browse matching pathways.
     """
     client = get_mcp_client()
-    base = client.config.base_url
+    base = get_public_base_url(client)
     try:
         lim = _clamp_int(limit, 1, 50)
 
@@ -1707,7 +1711,7 @@ def verify_trimodal_ecosystem(
     e.g. 'CL0000625'). Optional `organ` filters organ-level spatial/transcriptomic verification.
     """
     client = get_mcp_client()
-    base = client.config.base_url
+    base = get_public_base_url(client)
     try:
         if not gene and not cell:
             raise GenularValidationError("Provide either `gene` (HGNC symbol) or `cell` (Cell Ontology ID or name).")

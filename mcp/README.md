@@ -4,14 +4,56 @@ Official read-only **Model Context Protocol (MCP)** server for the **[Genular Hu
 
 Connect **Google Antigravity**, **Gemini CLI**, **Claude Desktop**, **Cursor**, **Claude Code**, **VS Code**, or any MCP-compatible AI coding agent directly to Genular's calibrated human single-cell knowledgebase. Every tool is strictly read-only (`readOnlyHint=true`) and returns compact structured JSON, live release provenance, and clickable canonical `https://genular.atomic-lab.org/details-*` citations.
 
+- **Hosted Streamable HTTP Endpoint (Zero Install):** <https://genular.atomic-lab.org/mcp>
+- **Machine-Readable Discovery Manifest:** <https://genular.atomic-lab.org/.well-known/mcp.json>
 - **Web Platform:** <https://genular.atomic-lab.org>
-- **Interactive API Docs:** <https://genular.atomic-lab.org/api-docs/>
+- **Interactive API Docs:** <https://genular.atomic-lab.org/api-docs/#mcp>
 - **Free Academic API Keys:** <https://genular.atomic-lab.org/register?src=genular-mcp> (instant Free Tier 1 activation for verified academic emails and ORCID)
 - **Authors:** Ivan Tomic (`ivan@atomic-lab.org`), Adriana Tomic (`adriana@atomic-lab.org`), **aTomic Laboratory** (<https://atomic-lab.org>)
 
 ---
 
-## Authentication & Rate Limits
+## Option 1: Hosted Streamable HTTP (Zero Install, Recommended)
+
+Connect directly to **`https://genular.atomic-lab.org/mcp`** without installing Python or packages. Anonymous free-tier access works immediately; pass your free personal API key via `X-API-Key` or `Authorization: Bearer` for higher rate limits and full multi-omic workflows.
+
+### Google Antigravity (`~/.gemini/config/mcp_config.json`)
+
+```json
+{
+  "mcpServers": {
+    "genular": {
+      "url": "https://genular.atomic-lab.org/mcp",
+      "headers": {
+        "X-API-Key": "your_api_key_here"
+      }
+    }
+  }
+}
+```
+
+Omit `"headers"` to test anonymously.
+
+### Gemini CLI (`~/.gemini/settings.json`)
+
+```bash
+gemini mcp add --transport http genular https://genular.atomic-lab.org/mcp --header "X-API-Key: your_api_key_here"
+```
+
+### Claude Code & Cursor
+
+```bash
+# Claude Code (omit --header for anonymous access)
+claude mcp add --transport http genular https://genular.atomic-lab.org/mcp --header "X-API-Key: your_api_key_here"
+```
+
+For **Cursor** (`.cursor/mcp.json`), use the same `"url"` and `"headers"` block shown for Antigravity above. For **Claude.ai** web custom connectors, paste `https://genular.atomic-lab.org/mcp` directly for anonymous access.
+
+---
+
+## Option 2: Local `stdio` Package (`genular-mcp`)
+
+### Authentication & Rate Limits
 
 `genular-mcp` follows the exact same authentication and quota model as the Genular Python and R SDKs:
 
@@ -21,9 +63,7 @@ Connect **Google Antigravity**, **Gemini CLI**, **Claude Desktop**, **Cursor**, 
 
 To unlock higher rate limits, unlimited Target Search queries, full multi-omic marker-list triage, custom Hill dose simulations, and all Disease-to-Health State Restoration ecosystems, register for a free personal academic key at <https://genular.atomic-lab.org/register?src=genular-mcp>.
 
----
-
-## Installation
+### Installation
 
 ```bash
 # Directly from GitHub (master branch)
@@ -43,11 +83,9 @@ Verify connectivity and credentials:
 genular-mcp doctor
 ```
 
----
+### Local Client Configuration
 
-## Client Configuration
-
-Print a ready-to-paste config snippet at any time with `genular-mcp print-config --client antigravity --direct` (supports `antigravity`, `gemini-cli`, `claude-desktop`, `cursor`, and `claude-code`; omit `--direct` if launching via `uvx` after PyPI release).
+Print a ready-to-paste config snippet at any time with `genular-mcp print-config --client antigravity --transport http` (or `--transport stdio --direct` for local installs; supports `antigravity`, `gemini-cli`, `claude-desktop`, `cursor`, and `claude-code`).
 
 ### Google Antigravity (`~/.gemini/config/mcp_config.json`)
 
