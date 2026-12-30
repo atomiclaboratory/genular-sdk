@@ -14,7 +14,6 @@ from .client_factory import get_auth_context, get_mcp_client
 from .server import _MCP_V2, mcp
 from .version import __version__
 
-
 HOSTED_MCP_URL = "https://genular.atomic-lab.org/mcp"
 
 

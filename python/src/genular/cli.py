@@ -291,8 +291,8 @@ def cmd_address(
     )
 
 
-@app.command("audit")
-def cmd_audit(
+@app.command("safety")
+def cmd_safety(
     gene: str = typer.Argument(..., help="Target HGNC gene symbol to audit (e.g. ERBB2, MUC16, CD19)"),
     as_json: bool = typer.Option(False, "--json"),
     base_url: str | None = typer.Option(None, "--base-url"),

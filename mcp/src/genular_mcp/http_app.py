@@ -159,13 +159,19 @@ class GenularHttpContextMiddleware:
                 return
 
             # Redirect human browser clicks cleanly to the documentation section while keeping
-            # spec-compliant 405 Method Not Allowed for MCP clients (text/event-stream or JSON).
+            # spec-compliant 405 Method Not Allowed for MCP clients (this server runs strictly
+            # in stateless JSON-only mode with no server-initiated SSE streams).
             if method == "GET":
                 accept = headers.get("accept", "").lower()
                 if "text/html" in accept and "text/event-stream" not in accept and "application/json" not in accept:
                     resp = RedirectResponse(url=f"{self.public_base_url}/faq#mcp-server", status_code=302)
                     await resp(scope, receive, send)
                     return
+                resp = Response(status_code=405, headers={"Allow": "POST, OPTIONS"})
+                for k, v in CORS_HEADERS:
+                    resp.headers[k.decode("latin-1")] = v.decode("latin-1")
+                await resp(scope, receive, send)
+                return
 
             # Reject oversized JSON-RPC POST bodies early before buffering.
             raw_len = headers.get("content-length", "").strip()
@@ -237,14 +243,21 @@ def create_http_app(
 
     security_settings: Any = None
     if TransportSecuritySettings is not None:
-        security_settings = TransportSecuritySettings(
-            enable_dns_rebinding_protection=True,
-            validate_host=True,
-            allowed_hosts=resolved_hosts,
-            # Public read-only server with zero cookie/session auth: allow browser MCP clients
-            # (such as MCP Inspector and web connectors) via explicit CORS headers.
-            validate_origin=False,
-        )
+        if _MCP_V2:
+            security_settings = TransportSecuritySettings(
+                enable_dns_rebinding_protection=True,
+                validate_host=True,
+                allowed_hosts=resolved_hosts,
+                # Public read-only server with zero cookie/session auth: allow browser MCP clients
+                # (such as MCP Inspector and web connectors) via explicit CORS headers.
+                validate_origin=False,
+            )
+        else:  # pragma: no cover - mcp 1.x TransportSecuritySettings schema
+            security_settings = TransportSecuritySettings(
+                enable_dns_rebinding_protection=True,
+                allowed_hosts=resolved_hosts,
+                allowed_origins=[],
+            )
 
     if _MCP_V2:
         inner_app = mcp.streamable_http_app(
@@ -258,8 +271,13 @@ def create_http_app(
         mcp.settings.streamable_http_path = "/mcp"
         mcp.settings.stateless_http = True
         mcp.settings.json_response = True
+        if hasattr(mcp.settings, "max_request_body_size"):
+            mcp.settings.max_request_body_size = max_request_body_size
         if security_settings is not None:
             mcp.settings.transport_security = security_settings
+        # Reset lazy session manager so each create_http_app() call owns a fresh lifespan.
+        if hasattr(mcp, "_session_manager"):
+            mcp._session_manager = None
         inner_app = mcp.streamable_http_app()
 
     return GenularHttpContextMiddleware(

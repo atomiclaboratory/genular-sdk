@@ -155,7 +155,7 @@ def test_cli_version_and_help() -> None:
 
     r_help = runner.invoke(cli_app, ["--help"])
     assert r_help.exit_code == 0
-    for cmd in ("release", "gene", "cell", "address", "audit", "disease", "predict", "auth"):
+    for cmd in ("release", "gene", "cell", "address", "safety", "audit", "disease", "predict", "auth"):
         assert cmd in r_help.stdout
 
 
