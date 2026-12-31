@@ -58,7 +58,7 @@ The **Cell Significance Index (CSI)** provides a calibrated, multi-cohort replic
 | [`python/`](python/) | `genular` (Python >= 3.10) | `2.3.0` | Typed `httpx`/`pandas`/`pydantic` SDK, CLI (`genular`), Scanpy & `AnnData` bridges (`genular.tl`, `genular.pl`), ID harmonization, multi-omic triage, proteomics cell-origin, locus/HPO & tri-modal verification |
 | [`r/`](r/) | `genular` (R >= 4.1) | `2.3.0` | `httr2`/`tibble` SDK with `genular_provenance()`, native `Seurat` & `SingleCellExperiment` bridges, ID harmonization, multi-omic triage, proteomics cell-origin, locus/HPO & tri-modal verification |
 | [`mcp/`](mcp/) | `genular-mcp` (Python >= 3.10) | `2.3.0` | Official read-only MCP server (11 tools, 3 resources, 3 prompts) for Claude Desktop, Cursor, Claude Code, and AI coding agents with clickable `https://genular.atomic-lab.org/details-*` citations |
-| [`examples/`](examples/) | Bioinformatics Recipes | `2.3.0` | Eleven verified Python & R end-to-end pipelines covering CSI discovery, cohort auditing, target safety, State Restoration, plasticity, ID harmonization, hit-list triage, proteomics, locus/HPO, tri-modal verification, and CITE-seq/flow panels |
+| [`examples/`](examples/) | Bioinformatics Recipes | `2.3.0` | Twelve verified Python & R end-to-end pipelines covering CSI discovery, cohort auditing, target safety, State Restoration, plasticity, ID harmonization, hit-list triage, proteomics, locus/HPO, tri-modal verification, CITE-seq/flow panels, and shareable Cohort Audit Reports |
 
 ---
 
@@ -79,6 +79,7 @@ Every recipe is verified end-to-end against the live Genular API in both **Pytho
 | **09** | **GRCh38 Genomic Locus & HPO Phenotypes -> Causal Cell Types** | Maps `chr17:39500000-40000000` (`17q12-q21.1`) and HPO symptoms (`HP:0002721`, `HP:0001875`) to overlapping/disease genes and FDR-ranked converging human cell states. | [Python](examples/09_genomic_locus_and_hpo_phenotype_to_cells.py) · [R](examples/09_genomic_locus_and_hpo_phenotype_to_cells.R) |
 | **10** | **Tri-Modal Verification (Genular CSI x Esther x Leonore)** | Orthogonally verifies markers and `CL0000625` across Genular CSI, Esther held-out scRNA & Xenium-377 spatial cohorts, and Leonore 13 live flow cytometry cohorts. | [Python](examples/10_trimodal_cross_platform_verification.py) · [R](examples/10_trimodal_cross_platform_verification.R) |
 | **11** | **CITE-seq / Flow Antibody Panel & Mouse Ortholog Audit** | Translates a 14-marker flow/CITE-seq panel, flags multi-subunit complexes (`CD3`, `CD16`, `HLA-DR`), attaches live Leonore cohort counts, and flags human-specific targets lacking mouse orthologs (`CEACAM8` / `CD66b`). | [Python](examples/11_citeseq_flow_panel_and_mouse_ortholog_check.py) · [R](examples/11_citeseq_flow_panel_and_mouse_ortholog_check.R) |
+| **12** | **Shareable Cohort Audit Report (Scanpy / Seurat -> Web + PDF)** | Audits a Scanpy `rank_genes_groups` or Seurat `FindAllMarkers` table in one call, separating replicated canonical anchors, cohort-specific (`+ΔCSI`) programs, and ambient/ribosomal artifacts into a shareable, optionally password-protected web and printable PDF report. | [Python](examples/12_shareable_cohort_audit_report.py) · [R](examples/12_shareable_cohort_audit_report.R) |
 
 ---
 

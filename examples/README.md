@@ -1,6 +1,6 @@
 # Genular Bioinformatics Recipes (Python & R)
 
-Eleven self-contained, end-to-end workflows in both **Python** and **R** built around the **Cell Significance Index (CSI)** and Genular's integrated multi-omic knowledgebase: quantifying calibrated, multi-cohort replicated, context-aware gene-to-cell significance across human organs and diseases, and resolving everyday single-cell, proteomics, clinical genetics, and wet-lab panel bottlenecks.
+Twelve self-contained, end-to-end workflows in both **Python** and **R** built around the **Cell Significance Index (CSI)** and Genular's integrated multi-omic knowledgebase: quantifying calibrated, multi-cohort replicated, context-aware gene-to-cell significance across human organs and diseases, and resolving everyday single-cell, proteomics, clinical genetics, and wet-lab panel bottlenecks.
 
 ## Prerequisites
 
@@ -25,16 +25,17 @@ export GENULAR_API_KEY="your_api_key_here"
 | **09** | **GRCh38 Genomic Locus & HPO Phenotypes -> Causal Cell Types** | Maps the `chr17:39500000-40000000` (`17q12-q21.1`) ERBB2/asthma locus and primary immunodeficiency + neutropenia HPO terms (`HP:0002721`, `HP:0001875`) to overlapping/disease genes and FDR-ranked converging human cell states. | [`09_genomic_locus_and_hpo_phenotype_to_cells.py`](09_genomic_locus_and_hpo_phenotype_to_cells.py) | [`09_genomic_locus_and_hpo_phenotype_to_cells.R`](09_genomic_locus_and_hpo_phenotype_to_cells.R) |
 | **10** | **Tri-Modal Verification (Genular CSI x Esther x Leonore)** | Orthogonally verifies canonical lineage and therapeutic markers across Genular CSI, Esther held-out scRNA & Xenium-377 spatial cohorts, and Leonore 13 live flow cytometry cohorts, plus Cell Profile verification (`CL0000625`). | [`10_trimodal_cross_platform_verification.py`](10_trimodal_cross_platform_verification.py) | [`10_trimodal_cross_platform_verification.R`](10_trimodal_cross_platform_verification.R) |
 | **11** | **CITE-seq / Flow Antibody Panel & Mouse Ortholog Audit** | Translates a 14-marker spectral flow / CITE-seq antibody panel to canonical RNA/protein IDs, flags multi-subunit complexes (`CD3`, `CD16`, `HLA-DR`), attaches Leonore cytometry cohort counts, and flags human-specific targets lacking mouse orthologs (`CEACAM8` / `CD66b`). | [`11_citeseq_flow_panel_and_mouse_ortholog_check.py`](11_citeseq_flow_panel_and_mouse_ortholog_check.py) | [`11_citeseq_flow_panel_and_mouse_ortholog_check.R`](11_citeseq_flow_panel_and_mouse_ortholog_check.R) |
+| **12** | **Shareable Cohort Audit Report (Scanpy / Seurat -> Web + PDF)** | Audits a Scanpy `rank_genes_groups` or Seurat `FindAllMarkers` marker table in one call, separating replicated canonical anchors, cohort-specific (`+ΔCSI`) programs, and technical/ambient artifacts into a shareable, optionally password-protected web and printable PDF report on `genular.atomic-lab.org`. | [`12_shareable_cohort_audit_report.py`](12_shareable_cohort_audit_report.py) | [`12_shareable_cohort_audit_report.R`](12_shareable_cohort_audit_report.R) |
 
 ## Running All Recipes
 
 ```bash
 # Python (install optional plotting & graph extras for figures + NetworkX)
 pip install "./python[sc,graph]"
-for f in examples/0[1-9]_*.py examples/1[0-1]_*.py; do python "$f"; done
+for f in examples/0[1-9]_*.py examples/1[0-2]_*.py; do python "$f"; done
 
 # R (install ggplot2 and igraph for figures + network graphs)
-for f in examples/0[1-9]_*.R examples/1[0-1]_*.R; do Rscript "$f"; done
+for f in examples/0[1-9]_*.R examples/1[0-2]_*.R; do Rscript "$f"; done
 ```
 
 Generated figures and `.gmt` signature files are written to `./output/`.
